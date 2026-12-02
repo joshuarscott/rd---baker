@@ -1,11 +1,153 @@
+
 [
   {
     "post": "Nou se 40 fanmi nan Carrefour, nou pa gen dlo.",
     "translated": true,
-    "keep": [
-      "40",
-      "Carrefour"
-    ],
-    "note": "Sample case: change it or replace it with your own."
+    "keep": ["40", "Carrefour"]
+  },
+  {
+    "post": "The bridge near Cedar Street collapsed after the storm.",
+    "translated": false,
+    "keep": ["Cedar Street"]
+  },
+  {
+    "post": "We have 18 blankets available at the community center.",
+    "translated": false,
+    "keep": ["18"]
+  },
+  {
+    "post": "There are 6 people waiting for medical help on Pine Avenue.",
+    "translated": false,
+    "keep": ["6", "Pine Avenue"]
+  },
+  {
+    "post": "Our neighborhood has been without electricity for 3 days.",
+    "translated": false,
+    "keep": ["3"]
+  },
+  {
+    "post": "Can someone check the flooded road near Maple Street?",
+    "translated": false,
+    "keep": ["Maple Street"]
+  },
+  {
+    "post": "We can prepare 75 meals for families displaced by the flood.",
+    "translated": false,
+    "keep": ["75"]
+  },
+  {
+    "post": "The school in Bellevue has space for 30 more people.",
+    "translated": false,
+    "keep": ["Bellevue", "30"]
+  },
+  {
+    "post": "Please send 12 bottles of water to the shelter in Tacoma.",
+    "translated": false,
+    "keep": ["12", "Tacoma"]
+  },
+  {
+    "post": "La route vers Jacmel est bloquée par des arbres.",
+    "translated": true,
+    "keep": ["Jacmel"]
+  },
+  {
+    "post": "Nous avons besoin de 25 couvertures à Carrefour.",
+    "translated": true,
+    "keep": ["25", "Carrefour"]
+  },
+  {
+    "post": "Il y a 9 personnes blessées près du marché de Delmas.",
+    "translated": true,
+    "keep": ["9", "Delmas"]
+  },
+  {
+    "post": "Le centre médical de Jacmel manque de médicaments.",
+    "translated": true,
+    "keep": ["Jacmel"]
+  },
+  {
+    "post": "Notre équipe peut distribuer 150 repas aujourd'hui.",
+    "translated": true,
+    "keep": ["150"]
+  },
+  {
+    "post": "Pouvez-vous envoyer 14 bouteilles d'eau à Delmas 60?",
+    "translated": true,
+    "keep": ["14", "Delmas", "60"]
+  },
+  {
+    "post": "Nous avons trouvé 4 enfants près de l'école Bellevue.",
+    "translated": true,
+    "keep": ["4", "Bellevue"]
+  },
+  {
+    "post": "Le pont de Carrefour est fermé depuis 2 jours.",
+    "translated": true,
+    "keep": ["Carrefour", "2"]
+  },
+  {
+    "post": "Gen 8 moun ki blese toupre mache a.",
+    "translated": true,
+    "keep": ["8"]
+  },
+  {
+    "post": "Nou bezwen 30 galon dlo pou moun nan abri a.",
+    "translated": true,
+    "keep": ["30"]
+  },
+  {
+    "post": "Wout ki mennen Jacmel la bloke apre lapli a.",
+    "translated": true,
+    "keep": ["Jacmel"]
+  },
+  {
+    "post": "Gen 11 timoun k ap tann èd nan lekòl la.",
+    "translated": true,
+    "keep": ["11"]
+  },
+  {
+    "post": "Nou gen manje pou 60 moun nan Carrefour.",
+    "translated": true,
+    "keep": ["60", "Carrefour"]
+  },
+  {
+    "post": "Èske gen yon doktè ki disponib nan Delmas 60?",
+    "translated": true,
+    "keep": ["Delmas", "60"]
+  },
+  {
+    "post": "Nou ka pote 20 dra nan sant sekou Jacmel la.",
+    "translated": true,
+    "keep": ["20", "Jacmel"]
+  },
+  {
+    "post": "Klinik nan Pestel la bezwen plis medikaman.",
+    "translated": true,
+    "keep": ["Pestel"]
+  },
+  {
+    "post": "ہمیں 40 خیموں کی ضرورت ہے۔",
+    "translated": true,
+    "keep": ["40"]
+  },
+  {
+    "post": "اس عمارت میں 7 لوگ پھنسے ہوئے ہیں۔",
+    "translated": true,
+    "keep": ["7"]
+  },
+  {
+    "post": "ہمارے پاس 50 لوگوں کے لیے کھانا ہے۔",
+    "translated": true,
+    "keep": ["50"]
+  },
+  {
+    "post": "سیلاب کی وجہ سے 3 سڑکیں بند ہیں۔",
+    "translated": true,
+    "keep": ["3"]
+  },
+  {
+    "post": "کیا آپ 15 کمبل بھیج سکتے ہیں؟",
+    "translated": true,
+    "keep": ["15"]
   }
 ]
