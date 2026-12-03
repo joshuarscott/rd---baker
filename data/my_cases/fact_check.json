@@ -1,14 +1,64 @@
 [
   {
-    "report": "40 families in Carrefour need clean water. A new clinic opened in Delmas.",
+    "report": "Please held in the Cold River House of Mother St. Theresa there are 2 classes that have not been rescued there are people under there. please, is the volcano phenomenal preview for Haiti really?",
+    "posts": [
+      {
+        "id": 1,
+        "text": "Please held in the Cold River House of Mother St. Theresa there are 2 classes that have not been rescued there are people under there"
+      },
+      {
+        "id": 2,
+        "text": "Please, there are a whole bunch of people in Morne Lazar, museau, Delmas 60. in need of water food and medical help. we are bout 3000"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          1
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Please, there are a whole bunch of people in Morne Lazar, museau, Delmas 60. Umer kot: Sindh: Shelter and Camp needed as people are stranded due to flood.",
+    "posts": [
+      {
+        "id": 2,
+        "text": "Please, there are a whole bunch of people in Morne Lazar, museau, Delmas 60. in need of water food and medical help. we are bout 3000"
+      },
+      {
+        "id": 3,
+        "text": "Hi I don't have a place to sleep, it's in the community park on santo 17, on the Peter field, we don't have food, do something for us please."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          2
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Hi I don't have a place to sleep, it's in the community park on santo 17, on the Peter field, we don't have food, do something for us please. Please held in the Cold River House of Mother St. Theresa there are 2 classes that have not been rescued there are people under there.",
     "posts": [
       {
         "id": 3,
-        "text": "We are 40 families in Carrefour with no clean water since the storm."
+        "text": "Hi I don't have a place to sleep, it's in the community park on santo 17, on the Peter field, we don't have food, do something for us please."
       },
       {
-        "id": 5,
-        "text": "The road to Jacmel is open again."
+        "id": 4,
+        "text": "We are AFS ( Association Women without roof ) We need expertise for all house that have no roof that have not fallen especially houses that are on Lazarre Street."
       }
     ],
     "claims": [
@@ -22,7 +72,927 @@
         "status": "not_found",
         "post_ids": []
       }
+    ]
+  },
+  {
+    "report": "We are AFS ( Association Women without roof ) We need expertise for all house that have no roof that have not fallen especially houses that are on Lazarre Street. Food clothes supplies tell us what to bring .",
+    "posts": [
+      {
+        "id": 4,
+        "text": "We are AFS ( Association Women without roof ) We need expertise for all house that have no roof that have not fallen especially houses that are on Lazarre Street."
+      },
+      {
+        "id": 5,
+        "text": "I just want to know when they are going to start fix things like roads, light and electricity"
+      }
     ],
-    "note": "Sample case: change it or replace it with your own."
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          4
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "I just want to know when they are going to start fix things like roads, light and electricity. Umer kot: Sindh: Shelter and Camp needed as people are stranded due to flood.",
+    "posts": [
+      {
+        "id": 5,
+        "text": "I just want to know when they are going to start fix things like roads, light and electricity"
+      },
+      {
+        "id": 6,
+        "text": "good evening! please, is the volcano phenomenal preview for Haiti really?"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          5
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "please, is the volcano phenomenal preview for Haiti really? Please held in the Cold River House of Mother St. Theresa there are 2 classes that have not been rescued there are people under there.",
+    "posts": [
+      {
+        "id": 6,
+        "text": "good evening! please, is the volcano phenomenal preview for Haiti really?"
+      },
+      {
+        "id": 7,
+        "text": "I am Pestel, there is no food, there is nothing. We are at Dipi's house, please, we are waiting for you"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          6
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "I am Pestel, there is no food, there is nothing. Please, there are a whole bunch of people in Morne Lazar, museau, Delmas 60.",
+    "posts": [
+      {
+        "id": 7,
+        "text": "I am Pestel, there is no food, there is nothing. We are at Dipi's house, please, we are waiting for you"
+      },
+      {
+        "id": 8,
+        "text": "I can also cook food or buy non perishable food and hygiene products . The site only let 's me pick one ! I do have clothes to give as well . Whatever is most needed or all ."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          7
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "I can also cook food or buy non perishable food and hygiene products . We are AFS ( Association Women without roof ) We need expertise for all house that have no roof that have not fallen especially houses that are on Lazarre Street.",
+    "posts": [
+      {
+        "id": 8,
+        "text": "I can also cook food or buy non perishable food and hygiene products . The site only let 's me pick one ! I do have clothes to give as well . Whatever is most needed or all ."
+      },
+      {
+        "id": 9,
+        "text": "Food clothes supplies tell us what to bring . We are collecting in Delaware and coming up !"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          8
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Food clothes supplies tell us what to bring . I just want to know when they are going to start fix things like roads, light and electricity.",
+    "posts": [
+      {
+        "id": 9,
+        "text": "Food clothes supplies tell us what to bring . We are collecting in Delaware and coming up !"
+      },
+      {
+        "id": 10,
+        "text": "Umer kot: Sindh: Shelter and Camp needed as people are stranded due to flood:"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          9
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Umer kot: Sindh: Shelter and Camp needed as people are stranded due to flood. I just want to know when they are going to start fix things like roads, light and electricity.",
+    "posts": [
+      {
+        "id": 10,
+        "text": "Umer kot: Sindh: Shelter and Camp needed as people are stranded due to flood:"
+      },
+      {
+        "id": 1,
+        "text": "Please held in the Cold River House of Mother St. Theresa there are 2 classes that have not been rescued there are people under there"
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          10
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Families in Leogane need drinking water. A water truck has arrived in Leogane.",
+    "posts": [
+      {
+        "id": 11,
+        "text": "Families in Leogane need drinking water."
+      },
+      {
+        "id": 24,
+        "text": "Volunteers are sorting clothes in Jacmel."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          11
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Volunteers in Jacmel are offering 60 food parcels. The volunteers are also offering medicine.",
+    "posts": [
+      {
+        "id": 7,
+        "text": "We can provide 60 food parcels in Jacmel."
+      },
+      {
+        "id": 18,
+        "text": "The bridge in Hinche is closed."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          7
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Clean water is available in Mirebalais. The water tank in Mirebalais is empty.",
+    "posts": [
+      {
+        "id": 3,
+        "text": "The water tank in Mirebalais is empty."
+      },
+      {
+        "id": 15,
+        "text": "The shelter in Cange has spare beds."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "report": "Two people need rescue from a roof in Gonaives. A rescue helicopter has reached the roof.",
+    "posts": [
+      {
+        "id": 32,
+        "text": "Two people are trapped on a roof in Gonaives and need rescue."
+      },
+      {
+        "id": 45,
+        "text": "Food distribution starts at noon in Tabarre."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          32
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A volunteer in Saint-Marc can provide a rescue boat. The volunteer can provide a helicopter.",
+    "posts": [
+      {
+        "id": 9,
+        "text": "I can provide a rescue boat in Saint-Marc."
+      },
+      {
+        "id": 22,
+        "text": "The school in Jacmel is being used as a shelter."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          9
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "All trapped people in Petit-Goave have been rescued. Three people remain trapped in Petit-Goave.",
+    "posts": [
+      {
+        "id": 14,
+        "text": "Three people remain trapped in Petit-Goave."
+      },
+      {
+        "id": 37,
+        "text": "The road through Kenscoff is open."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          14
+        ]
+      }
+    ]
+  },
+  {
+    "report": "A clinic in Hinche needs bandages. A clinic in Hinche needs antibiotics.",
+    "posts": [
+      {
+        "id": 41,
+        "text": "The clinic in Hinche needs bandages."
+      },
+      {
+        "id": 58,
+        "text": "A generator is available in Cange."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          41
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A medical team is offering first aid in Tabarre. The team is offering dental surgery.",
+    "posts": [
+      {
+        "id": 6,
+        "text": "Our medical team can provide first aid in Tabarre."
+      },
+      {
+        "id": 19,
+        "text": "Families in Leogane need tents."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          6
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "The clinic in Jeremie has reopened. The clinic in Jeremie is closed.",
+    "posts": [
+      {
+        "id": 27,
+        "text": "The clinic in Jeremie is closed."
+      },
+      {
+        "id": 39,
+        "text": "Food parcels are available in Carrefour."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          27
+        ]
+      }
+    ]
+  },
+  {
+    "report": "Twenty families in Carrefour need tents. Twenty families in Carrefour have received tents.",
+    "posts": [
+      {
+        "id": 51,
+        "text": "Twenty families in Carrefour need tents."
+      },
+      {
+        "id": 64,
+        "text": "The road to Jacmel is open."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          51
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A school in Cap-Haitien is offering 25 shelter spaces. The school is offering hot meals.",
+    "posts": [
+      {
+        "id": 12,
+        "text": "Our school in Cap-Haitien can offer 25 shelter spaces."
+      },
+      {
+        "id": 26,
+        "text": "A clinic in Hinche needs bandages."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          12
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Ten tents were destroyed in Les Cayes. Ten tents are available in Les Cayes.",
+    "posts": [
+      {
+        "id": 17,
+        "text": "Ten tents are available in Les Cayes."
+      },
+      {
+        "id": 29,
+        "text": "A rescue team is working in Gonaives."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          17
+        ]
+      }
+    ]
+  },
+  {
+    "report": "Residents are asking for bridge repairs in Petit-Goave. Bridge repairs in Petit-Goave are complete.",
+    "posts": [
+      {
+        "id": 33,
+        "text": "Residents are asking for bridge repairs in Petit-Goave."
+      },
+      {
+        "id": 48,
+        "text": "Water is being distributed in Hinche."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          33
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Volunteers in Cange are offering a generator. Volunteers in Cange are offering fuel.",
+    "posts": [
+      {
+        "id": 8,
+        "text": "We can lend a generator in Cange."
+      },
+      {
+        "id": 23,
+        "text": "The shelter in Jacmel is full."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          8
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Electricity has returned to Delmas 32. Delmas 32 has no electricity.",
+    "posts": [
+      {
+        "id": 44,
+        "text": "Delmas 32 has no electricity."
+      },
+      {
+        "id": 56,
+        "text": "A boat is available in Saint-Marc."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          44
+        ]
+      }
+    ]
+  },
+  {
+    "report": "Residents in Kenscoff need information about aid registration. Aid registration in Kenscoff is complete.",
+    "posts": [
+      {
+        "id": 13,
+        "text": "Residents in Kenscoff need information about aid registration."
+      },
+      {
+        "id": 28,
+        "text": "Blankets are available in Tabarre."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          13
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Volunteers are offering translation in Fort-Liberte. The volunteers are offering transport.",
+    "posts": [
+      {
+        "id": 35,
+        "text": "Volunteers can help with translation in Fort-Liberte."
+      },
+      {
+        "id": 49,
+        "text": "The bridge in Jacmel is closed."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          35
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "The coordination meeting in Croix-des-Bouquets is canceled. The coordination meeting in Croix-des-Bouquets starts at 14:00.",
+    "posts": [
+      {
+        "id": 21,
+        "text": "The coordination meeting in Croix-des-Bouquets starts at 14:00."
+      },
+      {
+        "id": 38,
+        "text": "Families in Hinche need drinking water."
+      }
+    ],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          21
+        ]
+      }
+    ]
+  },
+  {
+    "report": "Forty families in Leogane need water. Four hundred families in Leogane need water.",
+    "posts": [
+      {
+        "id": 62,
+        "text": "Forty families in Leogane need water."
+      },
+      {
+        "id": 75,
+        "text": "Water bottles are available in Jacmel."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          62
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "The bridge in Jacmel is closed. The bridge in Hinche is closed.",
+    "posts": [
+      {
+        "id": 4,
+        "text": "The bridge in Jacmel is closed."
+      },
+      {
+        "id": 30,
+        "text": "The clinic in Hinche is open."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          4
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "The shelter in Tabarre has no spare beds. The shelter in Tabarre has spare beds.",
+    "posts": [
+      {
+        "id": 16,
+        "text": "The shelter in Tabarre has no spare beds."
+      },
+      {
+        "id": 43,
+        "text": "Food parcels are available in Tabarre."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          16
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A water delivery to Cange is planned for tomorrow. Water has already been delivered to Cange.",
+    "posts": [
+      {
+        "id": 52,
+        "text": "A water delivery to Cange is planned for tomorrow."
+      },
+      {
+        "id": 67,
+        "text": "Residents in Cange are waiting for clean water."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          52
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "The road to Kenscoff is blocked. The road to Kenscoff is blocked because a bridge collapsed.",
+    "posts": [
+      {
+        "id": 25,
+        "text": "The road to Kenscoff is blocked."
+      },
+      {
+        "id": 46,
+        "text": "Rescue boats are available in Saint-Marc."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          25
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Families in Jacmel need blankets. A clinic in Jacmel needs bandages.",
+    "posts": [
+      {
+        "id": 12,
+        "text": "Families in Jacmel need blankets."
+      },
+      {
+        "id": 47,
+        "text": "Blankets are needed by families in Jacmel."
+      },
+      {
+        "id": 90,
+        "text": "The road to Jacmel is open."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          12,
+          47
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Food parcels are available in Carrefour. A rescue boat is available in Gonaives.",
+    "posts": [
+      {
+        "id": 81,
+        "text": "A rescue boat is available in Gonaives."
+      },
+      {
+        "id": 6,
+        "text": "Food parcels are available in Carrefour."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          6
+        ]
+      },
+      {
+        "status": "supported",
+        "post_ids": [
+          81
+        ]
+      }
+    ]
+  },
+  {
+    "report": "The clinic in Leogane has reopened. Water is available in Leogane.",
+    "posts": [],
+    "claims": [
+      {
+        "status": "not_found",
+        "post_ids": []
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Food distribution in Hinche is scheduled for 24 November 2026. Food distribution in Hinche is scheduled for 25 November 2026.",
+    "posts": [
+      {
+        "id": 31,
+        "text": "Food distribution in Hinche is scheduled for 24 November 2026."
+      },
+      {
+        "id": 73,
+        "text": "Blanket distribution in Hinche is scheduled for 25 November 2026."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          31
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "Some shelters in Les Cayes have spare beds. Every shelter in Les Cayes has spare beds.",
+    "posts": [
+      {
+        "id": 54,
+        "text": "Some shelters in Les Cayes have spare beds."
+      },
+      {
+        "id": 69,
+        "text": "At least one shelter in Les Cayes is full."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          54
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A volunteer asks whether the bridge in Petit-Goave is open. The bridge in Petit-Goave is open.",
+    "posts": [
+      {
+        "id": 36,
+        "text": "A volunteer asks whether the bridge in Petit-Goave is open."
+      },
+      {
+        "id": 88,
+        "text": "There is no confirmed update on the bridge status."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          36
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
+  },
+  {
+    "report": "A truck is carrying food from Jacmel to Leogane. A truck is carrying food from Leogane to Jacmel.",
+    "posts": [
+      {
+        "id": 42,
+        "text": "A truck is carrying food from Jacmel to Leogane."
+      },
+      {
+        "id": 95,
+        "text": "Blankets are stored in Leogane."
+      }
+    ],
+    "claims": [
+      {
+        "status": "supported",
+        "post_ids": [
+          42
+        ]
+      },
+      {
+        "status": "not_found",
+        "post_ids": []
+      }
+    ]
   }
 ]
