@@ -89,9 +89,13 @@ def log_post(record, posts):
         post.update(extract_details(post["text"]))
     except ValueError:
         pass  # Triage may still have found the area.
-    if triage["place"]:
-        secondary = [place for place in post["places"] if place.casefold() != triage["place"].casefold()]
-        post["places"] = [triage["place"], *secondary]
+    post["area"] = triage["place"]
+    post["places"] = [
+        place for place in post["places"]
+        if "[" not in place and place.casefold() != post["area"].casefold()
+    ]
+    if post["area"]:
+        post["places"].insert(0, post["area"])
 
     earlier = [
         {field: value for field, value in earlier_post.items() if field in (
@@ -139,7 +143,8 @@ def group_by_area(posts):
 
     areas = {}
     for members in incidents.values():
-        place = next((post["places"][0] for post in members if post["places"]), UNKNOWN_AREA)
+        named_areas = [post.get("area", next(iter(post["places"]), "")) for post in members]
+        place = next((name for name in named_areas if name), UNKNOWN_AREA)
         areas.setdefault(" ".join(place.upper().split()), []).append(members)
     return areas
 
@@ -175,10 +180,13 @@ def build_report(data_dir=DATA_FOLDER):
             except ValueError:
                 section = {}
             lines.append(f"Incident {message_references(members)}")
+            both = [quote for quote in section.get("needs", []) if quote in section.get("damage", [])]
             for field in FIELDS:
-                quotes = section.get(field, [])
+                quotes = [quote for quote in section.get(field, []) if quote not in both]
                 if quotes:
                     lines.append(f"{field.capitalize()}: " + " / ".join(quotes))
+            if both:
+                lines.append("Needs and damage: " + " / ".join(both))
             if not any(section.values()):
                 lines.append("Source message for review: " + " ".join(texts[0].split()))
     report = "\n".join(lines) + "\n"

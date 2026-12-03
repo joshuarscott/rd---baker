@@ -118,7 +118,7 @@ flagged messages. A clean run should produce the following.
 
 Each report entry shows the incident’s total message count and IDs. The Needs and Damage
 lines quote redacted source text. The network estimate never supplies a named area.
-Neither draft is transmitted.
+Both drafts stay local.
 
 ## Rubric
 **Peer evaluation (50%):** you will evaluate each of your teammates (not yourself) through the following questions.
