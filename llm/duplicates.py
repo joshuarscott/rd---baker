@@ -49,6 +49,19 @@ def shared_event_words(text, other, places):
     return (words & earlier_words) - place_words - GENERAL_WORDS
 
 
+COUNTED_GROUP = re.compile(
+    r"\b([0-9][0-9,]*)\s+(people|persons|of us|residents|patients|families|"
+    r"households|workers|students|children|adults)\b", re.IGNORECASE,
+)
+
+
+def counted_groups(text):
+    return {
+        (amount.replace(",", ""), "people" if group.lower() in ("persons", "of us") else group.lower())
+        for amount, group in COUNTED_GROUP.findall(text)
+    }
+
+
 def relationship(earlier_text, new_text):
     prompt = (
         f"{INSTRUCTIONS}\nA: {earlier_text}"
@@ -68,6 +81,8 @@ def relationship(earlier_text, new_text):
 def find_duplicate(text, need_type, kind, places, posts, *, need_types=None):
     """Return the original incident ID, or None when the message is distinct."""
     candidates = {}
+    anchored = set()
+    groups = counted_groups(text)
     labels = set(need_types or [need_type]) - {"other"}
     for post in posts:
         if post.get("route", "incident") != "incident":
@@ -82,12 +97,21 @@ def find_duplicate(text, need_type, kind, places, posts, *, need_types=None):
         elif need_type != post["need_type"] and kind != post["kind"]:
             continue
         earlier_labels = set(post.get("need_types") or [post["need_type"]]) - {"other"}
-        if labels and earlier_labels and labels.isdisjoint(earlier_labels):
-            details = shared_event_words(text, post["text"], places + earlier_places)
-            if len(details) < 2:
-                continue
+        different_needs = bool(labels and earlier_labels and labels.isdisjoint(earlier_labels))
+        details = shared_event_words(text, post["text"], places + earlier_places)
+        if different_needs and len(details) < 2:
+            continue
+        same_site = places and earlier_places and places[0].casefold() == earlier_places[0].casefold()
+        # A shared site, counted group, and event details can identify a report
+        # even when the wording classifier misses a paraphrase.
+        if same_site and groups & counted_groups(post["text"]) and len(details) >= (3 if different_needs else 2):
+            anchored.add(root_id)
         candidates.setdefault(root_id, []).append(post["text"])
 
+    if len(anchored) == 1:
+        return {"duplicate_of": next(iter(anchored))}
+    if anchored:
+        return {"duplicate_of": None}
     words = set(re.findall(r"\w+", text.casefold()))
     matches = []
     for root_id, examples in candidates.items():
