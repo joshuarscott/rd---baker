@@ -19,7 +19,10 @@ Output (dict):
 Raises ValueError if the LLM's answer can't be used.
 Test it: python3 llm/fact_check.py      Score it: python3 score.py fact_check
 """
-import ollama, json
+import json
+import re
+
+import ollama
 
 # This lets the file work both as "python3 llm/fact_check.py" and as "from llm.fact_check import ...".
 if __package__:
@@ -133,17 +136,25 @@ def check_report(report, posts):
     return {"claims": claims}
 
 
+def is_source_quote(quote, texts):
+    """Check a continuous source span with word boundaries."""
+    if not isinstance(quote, str) or not quote.strip():
+        return False
+    pattern = r"(?<!\w)" + re.escape(quote.strip()) + r"(?!\w)"
+    return any(re.search(pattern, text) for text in texts)
+
+
 def check_sentence(sentence, posts):
-    # A sentence copied word for word from a post is supported by that post: no LLM call needed.
-    # The sentence may be the whole post or just one part of it, so look for it inside the text.
-    # Trailing punctuation is ignored, since split_sentences keeps the "." but post texts may not.
-    post_ids = []
-    for post in posts:
-        if sentence.rstrip(".!?") in post["text"] == post["text"].rstrip(".!?"):
-            post_ids.append(post["id"])
+    # Exact sentences can be verified locally without asking the model.
+    normalized = sentence.strip().rstrip(".!?")
+    post_ids = [
+        post["id"] for post in posts
+        if any(normalized == source.rstrip(".!?") for source in split_sentences(post["text"]))
+    ]
     if post_ids:
         return post_ids
     
+    valid_ids = {post["id"] for post in posts}
     prompt = build_prompt(sentence, posts)
     
     for _ in range(3):
@@ -152,8 +163,10 @@ def check_sentence(sentence, posts):
         result = read_json(answer["response"])
         post_ids = result.get("post_ids")
         # The answer is good if post_ids is a list and every id in it belongs to a real post.
-        if isinstance(post_ids, list):
-            return post_ids
+        if isinstance(post_ids, list) and all(
+            type(post_id) is int and post_id in valid_ids for post_id in post_ids
+        ):
+            return list(dict.fromkeys(post_ids))
         
     raise ValueError("The LLM did not return a usable list of post ids for: " + sentence)
 

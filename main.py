@@ -1,127 +1,238 @@
-"""ReliefDesk: joins the five tools into one assistant for disaster-relief coordinators.
+"""Log messages and write local draft reports for ReliefDesk."""
 
-Run from the project folder:  python3 main.py
-Type a post, "demo" to log the 10 posts in data/cases.json, "report" for the situation report, or "quit".
-Posts are saved in data/posts.json. Nothing is sent to responders.
-"""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+from tempfile import NamedTemporaryFile
+
+from ollama import ResponseError
+
 from llm.details import extract_details
 from llm.duplicates import find_duplicate
-from llm.fact_check import check_report
 from llm.language import process_post
 from llm.privacy import redact
-from llm.report_writer import write_section
+from llm.report_writer import FIELDS, write_incident
 from llm.sorter import sort_post
-from llm.utils import load_data, save_data
+from llm.triage import triage_post
+from llm.utils import DATA_FOLDER, load_data
 
-UNKNOWN_AREA = "Place not given"
-
-
-def area_name(post):
-    """The area of a post is its first place."""
-    name = UNKNOWN_AREA
-    if post["places"]:
-        name = post["places"][0]
-    return name
+UNKNOWN_AREA = "PLACE NOT GIVEN"
+REPORT_HEADER = "DRAFT situation report, for coordinator review. Not sent to anyone."
+REVIEW_HEADER = "DRAFT side note for authorities, for coordinator review. Not sent to anyone."
 
 
-def handle_post(message):
-    """Runs one post through every tool. The post is saved only if every step works."""
-    posts = load_data("posts.json")
-    language = process_post(message)
-    redacted = redact(language["english"])
-    text = redacted["redacted_text"]
-    sorted_post = sort_post(text)
-    details = extract_details(text)
-    duplicate = find_duplicate(text, sorted_post["need_type"], details["kind"], details["places"], posts)
+def write_file(path, text):
+    """Replace a generated file only after its new contents have been written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as temp:
+        temp_path = Path(temp.name)
+        try:
+            temp.write(text)
+            temp.close()
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+def read_posts(data_dir):
+    path = data_dir / "posts.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def message_record(item):
+    """Read assignment-format messages and preserve their network metadata."""
+    if isinstance(item, str):
+        item = {"message": item, "sender": None, "time": None, "location": None}
+    if not isinstance(item, dict) or not isinstance(item.get("message"), str):
+        raise ValueError("Each input record must have a string message")
+    if not item["message"].strip():
+        raise ValueError("Each input message must contain text")
+    return {field: item.get(field) for field in ("message", "sender", "time", "location")}
+
+
+def log_post(record, posts):
     post = {
-        "id": len(posts) + 1,
-        "text": text,
-        "language": language["language"],
-        "need_type": sorted_post["need_type"],
-        "urgency": sorted_post["urgency"],
-        "kind": details["kind"],
-        "places": details["places"],
-        "needs": details["needs"],
-        "amounts": details["amounts"],
-        "times": details["times"],
-        "duplicate_of": duplicate["duplicate_of"],
+        "id": max((existing["id"] for existing in posts), default=0) + 1,
+        **{field: record[field] for field in ("sender", "time", "location")},
+        "text": "", "language": None, "route": "processing_error",
+        "need_type": "other", "urgency": None, "kind": "report", "places": [],
+        "needs": [], "amounts": [], "times": [], "duplicate_of": None,
     }
-    posts.append(post)
-    save_data("posts.json", posts)
+    try:
+        language = process_post(record["message"])
+        english = language["english"]
+        sender = record["sender"]
+        if isinstance(sender, str) and sender.strip() and (
+            "@" in sender or len(re.findall(r"\d", sender)) >= 7
+        ):
+            english = re.sub(r"(?<!\w)" + re.escape(sender) + r"(?!\w)",
+                             "[CONTACT]", english, flags=re.IGNORECASE)
+        post["text"] = redact(english)["redacted_text"]
+        post["language"] = language["language"]
+        triage = triage_post(post["text"])
+    except ValueError:
+        # Preserve the message ID and contact record so a person can follow up.
+        # If redaction failed, text remains empty and nothing unsafe is published.
+        return post
 
-    line = "logged #" + str(post["id"]) + ": "
-    if post["duplicate_of"]:
-        line = line + "same as #" + str(post["duplicate_of"])
-    else:
-        line = line + ", ".join([post["need_type"], post["urgency"], post["kind"], area_name(post)])
-    return line
+    post["route"] = triage["route"]
+    if post["route"] != "incident":
+        return post
+
+    try:
+        post.update(sort_post(post["text"], include_all=True))
+    except ValueError:
+        pass  # The source still belongs in the report without a category.
+    try:
+        post.update(extract_details(post["text"]))
+    except ValueError:
+        pass  # Triage may still have found the area.
+    if triage["place"]:
+        secondary = [place for place in post["places"] if place.casefold() != triage["place"].casefold()]
+        post["places"] = [triage["place"], *secondary]
+
+    earlier = [
+        {field: value for field, value in earlier_post.items() if field in (
+            "id", "text", "need_type", "need_types", "kind", "places", "duplicate_of"
+        )}
+        for earlier_post in posts if earlier_post.get("route", "incident") == "incident"
+    ]
+    post.update(find_duplicate(
+        post["text"], post["need_type"], post["kind"], post["places"], earlier,
+        need_types=post.get("need_types"),
+    ))
+    return post
+
+
+def handle_post(message, data_dir=DATA_FOLDER):
+    """Log one interactive message and refresh the two drafts."""
+    return ingest([message_record(message)], data_dir)[0]
+
+
+def ingest(records, data_dir):
+    posts = read_posts(data_dir)
+    added = []
+    for record in records:
+        post = log_post(record, posts)
+        posts.append(post)
+        added.append(post)
+        write_file(data_dir / "posts.json", json.dumps(posts, ensure_ascii=False, indent=2) + "\n")
+    build_report(data_dir)
+    return added
 
 
 def group_by_area(posts):
-    """Returns a dict: area name -> list of posts in that area (duplicates left out)."""
-    areas = {}
+    """Group reportable messages by incident root and then by stated area."""
+    incidents = {}
+    by_id = {post["id"]: post for post in posts}
     for post in posts:
-        if post["duplicate_of"] is None:
-            area = area_name(post)
-            if area not in areas:
-                areas[area] = []
-            areas[area].append(post)
+        if post.get("route", "incident") != "incident":
+            continue
+        root = post
+        visited = {post["id"]}
+        while root["duplicate_of"] in by_id and root["duplicate_of"] not in visited:
+            root = by_id[root["duplicate_of"]]
+            visited.add(root["id"])
+        incidents.setdefault(root["id"], []).append(post)
+
+    areas = {}
+    for members in incidents.values():
+        place = next((post["places"][0] for post in members if post["places"]), UNKNOWN_AREA)
+        areas.setdefault(" ".join(place.upper().split()), []).append(members)
     return areas
 
 
-def build_report():
-    """Writes the draft situation report, one area at a time. Sentences no post backs up are left out."""
-    posts = load_data("posts.json")
-    lines = ["DRAFT situation report, for coordinator review. Not sent to anyone."]
-    areas = group_by_area(posts)
-    for area in areas:
-        post_texts = []
-        evidence = []
-        for post in areas[area]:
-            post_texts.append(post["text"])
-            evidence.append({"id": post["id"], "text": post["text"]})
-        section = write_section(area, post_texts)
-        checked = check_report(section, evidence)
-        lines.append("")
-        lines.append(area.upper())
-        for claim in checked["claims"]:
-            if claim["status"] == "supported":
-                ids = []
-                for post_id in claim["post_ids"]:
-                    ids.append("#" + str(post_id))
-                lines.append("- " + claim["claim"] + " (" + ", ".join(ids) + ")")
-            else:
-                lines.append("- [left out, no post backs it up] " + claim["claim"])
-    return "\n".join(lines)
+def message_references(posts):
+    count = len(posts)
+    label = "message" if count == 1 else "messages"
+    ids = ", ".join(f"#{post['id']}" for post in posts)
+    return f"({count} {label}: {ids})"
 
 
-def run(command):
-    try:
-        if command.lower() == "report":
-            print(build_report())
-        else:
-            print(handle_post(command))
-    except NotImplementedError as error:
-        print("Not ready yet:", error)
-    except (ValueError, ConnectionError) as error:
-        print("Sorry, we couldn't process this. Please try again.", error)
+def build_report(data_dir=DATA_FOLDER):
+    """Save and return the situation report and refresh the separate side note."""
+    posts = read_posts(data_dir)
+    lines = [REPORT_HEADER]
+    review = [REVIEW_HEADER]
+    for post in posts:
+        route = post.get("route")
+        if route == "review":
+            review.append(f"#{post['id']} Manual plausibility review: " + " ".join(post["text"].split()))
+        elif route == "processing_error":
+            review.append(f"#{post['id']} Processing incomplete. See the local message log.")
+    if len(review) == 1:
+        review.append("No messages flagged for review.")
+    write_file(data_dir / "side_note.txt", "\n".join(review) + "\n")
+
+    for area, incidents in group_by_area(posts).items():
+        lines.extend(["", area])
+        for members in incidents:
+            texts = [post["text"] for post in members]
+            try:
+                section = write_incident(area, texts)
+            except ValueError:
+                section = {}
+            lines.append(f"Incident {message_references(members)}")
+            for field in FIELDS:
+                quotes = section.get(field, [])
+                if quotes:
+                    lines.append(f"{field.capitalize()}: " + " / ".join(quotes))
+            if not any(section.values()):
+                lines.append("Source message for review: " + " ".join(texts[0].split()))
+    report = "\n".join(lines) + "\n"
+    write_file(data_dir / "report.txt", report)
+    return report
 
 
-def main():
+def run_interactive(data_dir):
     print("ReliefDesk. Type a post, demo, report, or quit. Nothing is sent to responders.")
     while True:
-        message = input("\n> ").strip()
-        if message.lower() in ("quit", "exit"):
-            break
-        if not message:
-            continue
-        if message.lower() == "demo":
-            for case in load_data("cases.json")["cases"]:
-                print("\n> " + case["post"])
-                run(case["post"])
-            continue
-        run(message)
+        try:
+            message = input("\n> ").strip()
+        except EOFError:
+            return
+        command = message.lower()
+        if command in ("quit", "exit"):
+            return
+        try:
+            if command == "report":
+                print(build_report(data_dir), end="")
+            elif command == "demo":
+                cases = [message_record(case["post"]) for case in load_data("cases.json")["cases"]]
+                print(f"Logged {len(ingest(cases, data_dir))} demo messages.")
+            elif message:
+                post = handle_post(message, data_dir)
+                print(f"Logged #{post['id']} ({post['route']}).")
+        except (ValueError, OSError, ResponseError) as error:
+            print(f"Could not finish: {error}", file=sys.stderr)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, nargs="?", help="JSON file containing a list of messages")
+    parser.add_argument("--data-dir", type=Path, default=DATA_FOLDER, help="directory for logs and drafts")
+    args = parser.parse_args(argv)
+    if args.input is None:
+        run_interactive(args.data_dir)
+        return 0
+
+    try:
+        records = json.loads(args.input.read_text(encoding="utf-8"))
+        if not isinstance(records, list) or any(not isinstance(item, dict) for item in records):
+            raise ValueError("The input JSON must be a list of message objects")
+        added = ingest([message_record(item) for item in records], args.data_dir)
+    except (ValueError, OSError, ResponseError) as error:
+        parser.exit(1, f"Could not finish: {error}\n")
+    print(f"Logged {len(added)} messages.")
+    print(f"Situation report: {args.data_dir / 'report.txt'}")
+    print(f"Side note: {args.data_dir / 'side_note.txt'}")
+    if any(post["route"] == "processing_error" for post in added):
+        print("Some messages need manual follow-up. See the side note.", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

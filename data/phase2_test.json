@@ -1,0 +1,354 @@
+[
+  {
+    "time": "2027-01-12 08:01",
+    "sender": "555-0101",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "40 people are trapped inside Pine Mall and need rescue and drinking water. The storm tore a hole in the roof."
+  },
+  {
+    "time": "2027-01-12 08:02",
+    "sender": "555-0102",
+    "location": null,
+    "message": "Cedar Bridge washed out in the flood. We need a detour because the crossing is blocked."
+  },
+  {
+    "time": "2027-01-12 08:03",
+    "sender": "555-0103",
+    "location": null,
+    "message": "Maple Shelter needs 25 blankets because its heater stopped working."
+  },
+  {
+    "time": "2027-01-12 08:04",
+    "sender": "555-0104",
+    "location": null,
+    "message": "A fallen tree crushed a parked car at Alder School. Nobody was in the car."
+  },
+  {
+    "time": "2027-01-12 08:05",
+    "sender": "555-0105",
+    "location": null,
+    "message": "Send a rescue crew to Pine Mall. 40 people are stuck inside after the storm ripped open the roof."
+  },
+  {
+    "time": "2027-01-12 08:06",
+    "sender": "555-0106",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "The flood destroyed Cedar Bridge and nobody can cross. Please tell us a detour."
+  },
+  {
+    "time": "2027-01-12 08:07",
+    "sender": "555-0107",
+    "location": null,
+    "message": "The heater failed at Maple Shelter. Please deliver 25 blankets."
+  },
+  {
+    "time": "2027-01-12 08:08",
+    "sender": "555-0108",
+    "location": null,
+    "message": "The roof at Pine Mall has a storm hole and 40 people inside need rescuing."
+  },
+  {
+    "time": "2027-01-12 08:09",
+    "sender": "555-0109",
+    "location": null,
+    "message": "Drivers need another route. Cedar Bridge was washed out by the flood."
+  },
+  {
+    "time": "2027-01-12 08:10",
+    "sender": "555-0110",
+    "location": null,
+    "message": "At Maple Shelter there is no heat. We need 25 blankets for the night."
+  },
+  {
+    "time": "2027-01-12 08:11",
+    "sender": "555-0111",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today."
+  },
+  {
+    "time": "2027-01-12 08:12",
+    "sender": "555-0112",
+    "location": null,
+    "message": "40 of us cannot get out of Pine Mall. We are out of clean drinking water."
+  },
+  {
+    "time": "2027-01-12 08:13",
+    "sender": "555-0113",
+    "location": null,
+    "message": "El puente Cedar Bridge fue arrasado por la inundación. Necesitamos una ruta alternativa."
+  },
+  {
+    "time": "2027-01-12 08:14",
+    "sender": "555-0114",
+    "location": null,
+    "message": "Il faut 25 couvertures à Maple Shelter. Le chauffage est en panne."
+  },
+  {
+    "time": "2027-01-12 08:15",
+    "sender": "555-0115",
+    "location": null,
+    "message": "Il y a 40 personnes coincées dans Pine Mall. Nous avons besoin de secours et d'eau potable."
+  },
+  {
+    "time": "2027-01-12 08:16",
+    "sender": "555-0116",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "Cedar Bridge is down after the flood. Please direct traffic to an alternate crossing."
+  },
+  {
+    "time": "2027-01-12 08:17",
+    "sender": "555-0117",
+    "location": null,
+    "message": "The heat is out at Maple Shelter and staff are asking for 25 blankets."
+  },
+  {
+    "time": "2027-01-12 08:18",
+    "sender": "555-0118",
+    "location": null,
+    "message": "Is the airport open to tourists this weekend?"
+  },
+  {
+    "time": "2027-01-12 08:19",
+    "sender": "555-0119",
+    "location": null,
+    "message": "At Pine Mall 40 people are waiting to be rescued. We have no drinking water."
+  },
+  {
+    "time": "2027-01-12 08:20",
+    "sender": "555-0120",
+    "location": null,
+    "message": "There is no way across Cedar Bridge. The flood washed away the crossing."
+  },
+  {
+    "time": "2027-01-12 08:21",
+    "sender": "555-0121",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "Please bring 25 blankets to Maple Shelter. Its heating system is broken."
+  },
+  {
+    "time": "2027-01-12 08:22",
+    "sender": "555-0122",
+    "location": null,
+    "message": "The storm damaged the roof at Pine Mall. 40 people cannot get out and need help."
+  },
+  {
+    "time": "2027-01-12 08:23",
+    "sender": "555-0123",
+    "location": null,
+    "message": "Cedar Bridge was swept away, cutting off the road. Can someone send a detour?"
+  },
+  {
+    "time": "2027-01-12 08:24",
+    "sender": "555-0124",
+    "location": null,
+    "message": "El calefactor de Maple Shelter dejó de funcionar. Necesitamos 25 mantas."
+  },
+  {
+    "time": "2027-01-12 08:25",
+    "sender": "555-0125",
+    "location": null,
+    "message": "Please evacuate the 40 people trapped in Pine Mall. They are asking for clean water."
+  },
+  {
+    "time": "2027-01-12 08:26",
+    "sender": "555-0126",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "La crue a emporté Cedar Bridge. Les conducteurs ont besoin d'un autre itinéraire."
+  },
+  {
+    "time": "2027-01-12 08:27",
+    "sender": "555-0127",
+    "location": null,
+    "message": "Water entered the lobby of Juniper Apartments. We need 8 sandbags at the entrance."
+  },
+  {
+    "time": "2027-01-12 08:28",
+    "sender": "555-0128",
+    "location": null,
+    "message": "Can we get 25 blankets at Maple Shelter? The heater no longer works."
+  },
+  {
+    "time": "2027-01-12 08:29",
+    "sender": "555-0129",
+    "location": null,
+    "message": "Hay 40 personas atrapadas en Pine Mall. Necesitamos un equipo de rescate y agua potable."
+  },
+  {
+    "time": "2027-01-12 08:30",
+    "sender": "555-0130",
+    "location": null,
+    "message": "Road access is cut at Cedar Bridge after the bridge washed out."
+  },
+  {
+    "time": "2027-01-12 08:31",
+    "sender": "555-0131",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "Maple Shelter has a broken heater. We are short 25 blankets."
+  },
+  {
+    "time": "2027-01-12 08:32",
+    "sender": "555-0132",
+    "location": null,
+    "message": "There are 40 of us stuck at Pine Mall after the storm. Please get us out."
+  },
+  {
+    "time": "2027-01-12 08:33",
+    "sender": "555-0133",
+    "location": null,
+    "message": "The flood took out Cedar Bridge. We need directions for going around the closure."
+  },
+  {
+    "time": "2027-01-12 08:34",
+    "sender": "555-0134",
+    "location": null,
+    "message": "With the heating broken, Maple Shelter is asking for 25 blankets."
+  },
+  {
+    "time": "2027-01-12 08:35",
+    "sender": "555-0135",
+    "location": null,
+    "message": "No clean water for the 40 people trapped at Pine Mall. We need to be rescued."
+  },
+  {
+    "time": "2027-01-12 08:36",
+    "sender": "555-0136",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "Can I renew my library card over text?"
+  },
+  {
+    "time": "2027-01-12 08:37",
+    "sender": "555-0137",
+    "location": null,
+    "message": "Cars are turning back at Cedar Bridge because the bridge is washed away."
+  },
+  {
+    "time": "2027-01-12 08:38",
+    "sender": "555-0138",
+    "location": null,
+    "message": "Pine Mall's roof was torn open in the storm. 40 people are stuck inside."
+  },
+  {
+    "time": "2027-01-12 08:39",
+    "sender": "555-0139",
+    "location": null,
+    "message": "We cannot use Cedar Bridge because it was destroyed by flooding. An alternate route is needed."
+  },
+  {
+    "time": "2027-01-12 08:40",
+    "sender": "555-0140",
+    "location": null,
+    "message": "Rescue needed for 40 people trapped inside Pine Mall, where the roof is damaged."
+  },
+  {
+    "time": "2027-01-12 08:41",
+    "sender": "555-0184",
+    "location": null,
+    "message": "One person has a broken ankle and needs a splint. Contact Alex Rivera at 555-0184 or alex.rivera@example.com."
+  },
+  {
+    "time": "2027-01-12 08:42",
+    "sender": "555-0142",
+    "location": null,
+    "message": "Cedar Bridge is gone after the river rose. The road at the crossing is closed."
+  },
+  {
+    "time": "2027-01-12 08:43",
+    "sender": "555-0143",
+    "location": null,
+    "message": "Can a rescue team reach the 40 people who are trapped in Pine Mall? We also need water."
+  },
+  {
+    "time": "2027-01-12 08:44",
+    "sender": "555-0144",
+    "location": null,
+    "message": "Please mark a detour for Cedar Bridge. Floodwater swept the bridge away."
+  },
+  {
+    "time": "2027-01-12 08:45",
+    "sender": "555-0145",
+    "location": null,
+    "message": "À Pine Mall, 40 personnes ne peuvent pas sortir et n'ont pas d'eau potable."
+  },
+  {
+    "time": "2027-01-12 08:46",
+    "sender": "555-0189",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "A wave taller than a mountain swallowed the entire town last night and disappeared without leaving a trace. Contact Morgan Lee at 555-0189 or morgan.lee@example.com."
+  },
+  {
+    "time": "2027-01-12 08:47",
+    "sender": "555-0147",
+    "location": null,
+    "message": "La inundación destruyó Cedar Bridge y la carretera está cortada."
+  },
+  {
+    "time": "2027-01-12 08:48",
+    "sender": "555-0148",
+    "location": null,
+    "message": "We count 40 people unable to leave Pine Mall. Please send help and drinking water."
+  },
+  {
+    "time": "2027-01-12 08:49",
+    "sender": "555-0149",
+    "location": null,
+    "message": "The storm left Pine Mall with a hole in its roof. 40 of us are trapped and thirsty."
+  },
+  {
+    "time": "2027-01-12 08:50",
+    "sender": "555-0150",
+    "location": null,
+    "message": "A team is needed to get 40 people out of Pine Mall. There is no safe water inside."
+  },
+  {
+    "time": "2027-01-12 08:51",
+    "sender": "555-0151",
+    "location": {
+      "latitude": 47.6097,
+      "longitude": -122.3331,
+      "accuracy_m": 800
+    },
+    "message": "En Pine Mall, 40 personas no pueden salir. La tormenta dañó el techo."
+  },
+  {
+    "time": "2027-01-12 08:52",
+    "sender": "555-0152",
+    "location": null,
+    "message": "40 people need to be evacuated from Pine Mall. The roof has storm damage and we have run out of drinking water."
+  }
+]

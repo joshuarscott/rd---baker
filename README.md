@@ -87,6 +87,39 @@ Before you hand in, check that your assistant works as it should. Cidney will ev
 
 Cidney then reads your `data/report.txt` and your side note. Start the run with `data/posts.json` as an empty list (`[]`).
 
+### Run the team’s test
+
+Install the Python dependency and make sure Ollama is running with `llama3.2` available.
+
+```sh
+python3 -m pip install -r requirements.txt
+ollama pull llama3.2
+python3 main.py data/phase2_test.json
+```
+
+Run the final command from the repository root with a fresh `data/posts.json` containing `[]`.
+Batch input appends to the message log. To run a clean test without wiping an existing log,
+use `--data-dir` with a new directory, such as
+`python3 main.py data/phase2_test.json --data-dir /tmp/reliefdesk-test-01`.
+Run `python3 main.py` for interactive entry.
+
+The test has 52 messages. It includes English, French, and Spanish reports, two separate incidents
+at Pine Mall, one incident with no named place, and fictional contact details in reportable and
+flagged messages. A clean run should produce the following.
+
+- `data/report.txt` has seven incidents. The groups are 20 reports about rescue and water at
+  Pine Mall, 15 about the Cedar Bridge washout, 10 about Maple Shelter’s broken heating and
+  blanket need, and four single reports.
+- `data/side_note.txt` is the **side note for authorities**. It contains the unbelievable
+  report about a mountain-high wave, with its message ID and personal details redacted.
+- `data/posts.json` logs all 52 message IDs and retains the sender, timestamp, and network
+  location when provided. The log marks the two unrelated questions as unusual. A processing
+  failure is flagged for human follow-up by message ID. Keep this local log private.
+
+Each report entry shows the incident’s total message count and IDs. The Needs and Damage
+lines quote redacted source text. The network estimate never supplies a named area.
+Neither draft is transmitted.
+
 ## Rubric
 **Peer evaluation (50%):** you will evaluate each of your teammates (not yourself) through the following questions.
 Your responses are confidential and will never be shared with teammates under any circumstance.
