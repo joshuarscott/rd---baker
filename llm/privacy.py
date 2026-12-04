@@ -20,11 +20,21 @@ import ollama
 
 # This lets the file work both as "python3 llm/privacy.py" and as "from llm.privacy import ...".
 if __package__:
-    from .utils import read_json
+    from .utils import read_json, split_sentences
 else:
-    from utils import read_json
+    from utils import read_json, split_sentences
 
 PLACEHOLDERS = {"names": "[NAME]", "phones": "[PHONE]", "emails": "[EMAIL]"}
+REDACTION_FIELDS = (*PLACEHOLDERS, "places")
+REDACTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        field: {"type": "array", "items": {"type": "string"}}
+        for field in REDACTION_FIELDS
+    },
+    "required": list(REDACTION_FIELDS),
+    "additionalProperties": False,
+}
 # The LLM sometimes lists these words as names. They are never names, so never hide them.
 NOT_NAMES = ["someone", "somebody", "anyone", "everyone", "nobody", "neighbor", "neighbors",
              "owner", "resident", "residents", "we", "they", "i", "me", "my"]
@@ -105,6 +115,40 @@ PHONE_PATTERN = re.compile(
     r"|\d{3}[-.]\d{4}"
     r")(?!\w)"
 )
+INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]\d{1,5}){2,5}(?![\w-])")
+SPACED_LOCAL_PHONE = re.compile(r"(?<![\w.-])\d{3}[ \t]+\d{4}(?![\w.-])")
+CONTACT_CONTEXT = re.compile(
+    r"\b(?:call|contact|phone|telephone|text|reach|(?:my|our|their|his|her) number)"
+    r"\b[^.!?\n]{0,48}$", re.IGNORECASE,
+)
+
+# A full match excludes free-form names, locations, contacts, and claims.
+# Keep the source wording so it remains available as report evidence.
+SAFE_REQUEST = re.compile(
+    r"(?:(?:i|we|they) (?:urgently )?need|please (?:send|bring|deliver)) "
+    r"(?:\d{1,5} )?(?:(?:clean |drinking |clean drinking )?water|food|blankets?|"
+    r"tents?|shelter|rescue|medical (?:help|aid)|bandages?)[.!]?",
+    re.IGNORECASE,
+)
+
+
+class PrivacyExtractionError(ValueError):
+    """The model did not produce a usable list of private entities."""
+
+
+def recover_safe_requests(text):
+    """Return only standalone basic aid requests after entity extraction fails."""
+    return " ".join(sentence for sentence in split_sentences(text) if SAFE_REQUEST.fullmatch(sentence))
+
+
+def extra_phone_spans(text):
+    """Find grouped international numbers and spaced local contact numbers."""
+    for match in INTERNATIONAL_PHONE.finditer(text):
+        if 8 <= sum(character.isdigit() for character in match[0]) <= 15:
+            yield match.span()
+    for match in SPACED_LOCAL_PHONE.finditer(text):
+        if CONTACT_CONTEXT.search(text[max(0, match.start() - 70):match.start()]):
+            yield match.span()
 
 
 def find_context_names(text):
@@ -145,18 +189,15 @@ def redact(text):
     # for replacements. This prevents the model from treating labels as data.
     query = re.sub(r"\[(?:NAME|PHONE|EMAIL)\]", "withheld", text)
     prompt = build_prompt(query)
-    tries = 0
-    keys = list(PLACEHOLDERS) + ["places"]
-    while tries < 3:
-        tries += 1
+    for _ in range(3):
         output = ollama.generate(
-            model="llama3.2", prompt=prompt, format="json",
+            model="llama3.2", prompt=prompt, format=REDACTION_SCHEMA,
             options={"num_predict": 500, "temperature": 0}
         )
         answer = read_json(output.response)
         if all(isinstance(answer.get(key), list)
                and all(isinstance(item, str) and item.strip()
-                       for item in answer[key]) for key in keys):
+                       for item in answer[key]) for key in REDACTION_FIELDS):
             break
         prompt = build_prompt(query) + (
             '\nYour previous answer was invalid. Return ALL FOUR keys: '
@@ -164,7 +205,7 @@ def redact(text):
             'strings, including [] when absent. Do not omit places.'
         )
     else:
-        raise ValueError("Privacy model must return four lists of strings")
+        raise PrivacyExtractionError("Privacy model must return four lists of strings")
 
     explicit, subjects = find_context_names(text)
     # An explicit contact label is stronger evidence than an erroneous
@@ -181,7 +222,7 @@ def redact(text):
 
     answer["emails"].extend(match.group() for match in EMAIL_PATTERN.finditer(text))
     answer["phones"].extend(match.group() for match in PHONE_PATTERN.finditer(text))
-    candidates = []
+    candidates = [(start, end, "phones") for start, end in extra_phone_spans(text)]
     for key in PLACEHOLDERS:
         for item in set(value.strip() for value in answer[key]):
             if should_hide(item, key, text, places):

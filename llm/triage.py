@@ -38,6 +38,8 @@ review, use a blank place. A blank place does not change the route.
 {"route":"incident","place":"Lakeview Library"}
 "Is the airport open to tourists this weekend?"
 {"route":"unusual","place":""}
+"Did West School catch fire? I heard someone ask but haven't seen any damage."
+{"route":"unusual","place":""}
 "A mountain-high wave struck the town and vanished."
 {"route":"review","place":""}
 """
@@ -58,6 +60,7 @@ Use an empty string if the site is unnamed. Do not use a person, a contact detai
 or a place merely mentioned in passing. Use an empty string for unusual and review.
 
 "Is the airport open to tourists this weekend?" -> {"route":"unusual","place":""}
+"Did West School catch fire? I heard someone ask but haven't seen any damage." -> {"route":"unusual","place":""}
 "A mountain-high wave struck the town and vanished." -> {"route":"review","place":""}
 "Could someone bring water to Lakeview Library?" -> {"route":"incident","place":"Lakeview Library"}
 "Two people are trapped in a basement." -> {"route":"incident","place":""}
@@ -84,6 +87,6 @@ def classify(text, prompt):
 def triage_post(text):
     """Flag extraordinary claims and double-check apparent off-topic messages."""
     result = classify(text, TRIAGE_INSTRUCTIONS)
-    if result["route"] == "unusual":
+    if result["route"] == "unusual" or (result["route"] == "review" and "?" in text):
         result = classify(json.dumps(text, ensure_ascii=False), RELEVANCE_INSTRUCTIONS)
     return result
