@@ -100,8 +100,10 @@ def should_hide(item, key, text, places):
 # Patterns supplement extraction for predictable contact formats.
 EMAIL_PATTERN = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE_PATTERN = re.compile(
-    r"(?<!\w)(?:\+?\d{1,3}[-.\s]?)?"
-    r"(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}(?!\w)"
+    r"(?<!\w)(?:"
+    r"(?:\+?\d{1,3}[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}"
+    r"|\d{3}[-.]\d{4}"
+    r")(?!\w)"
 )
 
 
