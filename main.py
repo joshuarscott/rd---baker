@@ -8,6 +8,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 from ollama import ResponseError
+from httpx import RequestError
 
 from llm.details import extract_details
 from llm.duplicates import find_duplicate
@@ -21,7 +22,7 @@ from llm.utils import DATA_FOLDER, load_data
 UNKNOWN_AREA = "PLACE NOT GIVEN"
 REPORT_HEADER = "DRAFT situation report, for coordinator review. Not sent to anyone."
 REVIEW_HEADER = "DRAFT side note for authorities, for coordinator review. Not sent to anyone."
-
+MODEL_ERRORS = (ValueError, ConnectionError, RequestError, ResponseError)
 
 def write_file(path, text):
     """Replace a generated file only after its new contents have been written."""
@@ -47,8 +48,6 @@ def message_record(item):
         item = {"message": item, "sender": None, "time": None, "location": None}
     if not isinstance(item, dict) or not isinstance(item.get("message"), str):
         raise ValueError("Each input record must have a string message")
-    if not item["message"].strip():
-        raise ValueError("Each input message must contain text")
     return {field: item.get(field) for field in ("message", "sender", "time", "location")}
 
 
@@ -60,6 +59,11 @@ def log_post(record, posts):
         "need_type": "other", "urgency": None, "kind": "report", "places": [],
         "needs": [], "amounts": [], "times": [], "duplicate_of": None,
     }
+
+    if not record["message"].strip():
+        post["route"] = "unusual"
+        return post
+
     try:
         language = process_post(record["message"])
         english = language["english"]
@@ -72,7 +76,7 @@ def log_post(record, posts):
         post["text"] = redact(english)["redacted_text"]
         post["language"] = language["language"]
         triage = triage_post(post["text"])
-    except ValueError:
+    except MODEL_ERRORS:
         # Preserve the message ID and contact record so a person can follow up.
         # If redaction failed, text remains empty and nothing unsafe is published.
         return post
@@ -83,11 +87,11 @@ def log_post(record, posts):
 
     try:
         post.update(sort_post(post["text"], include_all=True))
-    except ValueError:
+    except MODEL_ERRORS:
         pass  # The source still belongs in the report without a category.
     try:
         post.update(extract_details(post["text"]))
-    except ValueError:
+    except MODEL_ERRORS:
         pass  # Triage may still have found the area.
     post["area"] = triage["place"]
     post["places"] = [
@@ -103,10 +107,14 @@ def log_post(record, posts):
         )}
         for earlier_post in posts if earlier_post.get("route", "incident") == "incident"
     ]
-    post.update(find_duplicate(
-        post["text"], post["need_type"], post["kind"], post["places"], earlier,
-        need_types=post.get("need_types"),
-    ))
+    try:
+        post.update(find_duplicate(
+            post["text"], post["need_type"], post["kind"], post["places"], earlier,
+            need_types=post.get("need_types"),
+        ))
+    except MODEL_ERRORS:
+        # Keep the message as a standalone incident if matching fails.
+        pass
     return post
 
 
@@ -143,7 +151,10 @@ def group_by_area(posts):
 
     areas = {}
     for members in incidents.values():
-        named_areas = [post.get("area", next(iter(post["places"]), "")) for post in members]
+        named_areas = [
+            post.get("area") or next(iter(post.get("places", [])), "")
+            for post in members
+        ]
         place = next((name for name in named_areas if name), UNKNOWN_AREA)
         areas.setdefault(" ".join(place.upper().split()), []).append(members)
     return areas
@@ -177,7 +188,7 @@ def build_report(data_dir=DATA_FOLDER):
             texts = [post["text"] for post in members]
             try:
                 section = write_incident(area, texts)
-            except ValueError:
+            except MODEL_ERRORS:
                 section = {}
             lines.append(f"Incident {message_references(members)}")
             both = [quote for quote in section.get("needs", []) if quote in section.get("damage", [])]

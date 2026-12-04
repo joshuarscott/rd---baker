@@ -33,6 +33,18 @@ A: A collapsed roof trapped people at Birch Garage. B: The fridge broke and we n
 {"problem_a":"roof collapse trapped people","problem_b":"medication shortage caused by broken refrigerator","relationship":"distinct"}
 A: A child broke an arm at Birch Garage. B: A senior at Birch Garage urgently needs insulin.
 {"problem_a":"broken arm","problem_b":"insulin shortage","relationship":"distinct"}
+Anchor the decision on the main reported problem. A roof leak, shortage, or other extra
+detail in only one report does not make the incidents distinct if both reports clearly
+describe the same affected group and same emergency. Treat "trapped", "unable to leave",
+and "waiting to be rescued" as equivalent when they describe the same group and site.
+Different entrances, stairways, floors, affected people, or specific needs can indicate
+separate incidents even when the location and headcount agree.
+A: 18 people are trapped inside Rowan Library. Its roof was damaged and they need water.
+B: At Rowan Library 18 people are waiting for rescue. They have no drinking water.
+{"problem_a":"18 people trapped at Rowan Library","problem_b":"18 people waiting for rescue at Rowan Library","relationship":"match"}
+A: The north stairway collapsed at Rowan Library and trapped 4 people.
+B: The south stairway collapsed at Rowan Library and trapped 4 people.
+{"problem_a":"north stairway collapse","problem_b":"south stairway collapse","relationship":"distinct"}
 Return the two concrete problems and relationship."""
 GENERAL_WORDS = set("""
 about after again also been before being could from have help here into just more most need
@@ -77,11 +89,22 @@ def relationship(earlier_text, new_text):
             return answer
     return "uncertain"
 
+RESCUE_CONTEXT = {
+    "water", "roof", "storm", "flood", "fire", "smoke",
+    "landslide", "earthquake", "structural",
+}
+SPECIFIC_RESCUE_SITE = re.compile(
+    r"\b(?:north|south|east|west|upper|lower|stair\w*|floor\w*|room\w*|"
+    r"basement|entrance\w*|exit\w*|wing\w*|parking|garage|elevator\w*|lift\w*|"
+    r"level\w*|section\w*|hallway\w*)\b",
+    re.IGNORECASE,
+)
 
 def find_duplicate(text, need_type, kind, places, posts, *, need_types=None):
     """Return the original incident ID, or None when the message is distinct."""
     candidates = {}
     anchored = set()
+    rescue_anchors = set()
     groups = counted_groups(text)
     labels = set(need_types or [need_type]) - {"other"}
     for post in posts:
@@ -99,22 +122,23 @@ def find_duplicate(text, need_type, kind, places, posts, *, need_types=None):
         earlier_labels = set(post.get("need_types") or [post["need_type"]]) - {"other"}
         different_needs = bool(labels and earlier_labels and labels.isdisjoint(earlier_labels))
         details = shared_event_words(text, post["text"], places + earlier_places)
+        same_site = (
+            places and earlier_places
+            and places[0].casefold() == earlier_places[0].casefold()
+        )
         if different_needs and len(details) < 2:
             continue
-        same_site = places and earlier_places and places[0].casefold() == earlier_places[0].casefold()
         # A shared site, counted group, and event details can identify a report
         # even when the wording classifier misses a paraphrase.
         if same_site and groups & counted_groups(post["text"]) and len(details) >= (3 if different_needs else 2):
             anchored.add(root_id)
         candidates.setdefault(root_id, []).append(post["text"])
 
-    if len(anchored) == 1:
-        return {"duplicate_of": next(iter(anchored))}
-    if anchored:
-        return {"duplicate_of": None}
+
     words = set(re.findall(r"\w+", text.casefold()))
     matches = []
-    for root_id, examples in candidates.items():
+    for root_id in sorted(candidates, key=lambda root_id: root_id not in anchored):
+        examples = candidates[root_id]
         # Check the closest wording as well as the earliest match at this site.
         closest = max(examples, key=lambda other: len(words & set(re.findall(r"\w+", other.casefold()))))
         if any(relationship(example, text) == "match" for example in dict.fromkeys([closest, examples[0]])):
