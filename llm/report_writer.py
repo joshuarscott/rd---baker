@@ -114,7 +114,7 @@ def write_incident(area_name, post_texts):
                 ]
                 for field in FIELDS
             }
-            return section
+            return check_categories(section, sentences)
         prompt += "\nChoose only valid IDs from the numbered sentences for this incident."
     raise ValueError("Report writer did not select usable source sentences")
 
