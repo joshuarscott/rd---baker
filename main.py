@@ -13,7 +13,7 @@ from httpx import RequestError
 from llm.details import extract_details
 from llm.duplicates import find_duplicate
 from llm.language import process_post
-from llm.privacy import redact
+from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
 from llm.report_writer import FIELDS, write_incident
 from llm.sorter import sort_post
 from llm.triage import triage_post
@@ -73,9 +73,17 @@ def log_post(record, posts):
         ):
             english = re.sub(r"(?<!\w)" + re.escape(sender) + r"(?!\w)",
                              "[CONTACT]", english, flags=re.IGNORECASE)
-        post["text"] = redact(english)["redacted_text"]
         post["language"] = language["language"]
-        triage = triage_post(post["text"])
+        try:
+            post["text"] = redact(english)["redacted_text"]
+        except PrivacyExtractionError:
+            post["text"] = recover_safe_requests(english)
+            if not post["text"]:
+                return post
+            post["privacy_fallback"] = True
+            triage = {"route": "incident", "place": ""}
+        else:
+            triage = triage_post(post["text"])
     except MODEL_ERRORS:
         # Preserve the message ID and contact record so a person can follow up.
         # If redaction failed, text remains empty and nothing unsafe is published.
@@ -152,7 +160,7 @@ def group_by_area(posts):
     areas = {}
     for members in incidents.values():
         named_areas = [
-            post.get("area") or next(iter(post.get("places", [])), "")
+            post.get("area", next(iter(post.get("places", [])), ""))
             for post in members
         ]
         place = next((name for name in named_areas if name), UNKNOWN_AREA)
@@ -178,6 +186,9 @@ def build_report(data_dir=DATA_FOLDER):
             review.append(f"#{post['id']} Manual plausibility review: " + " ".join(post["text"].split()))
         elif route == "processing_error":
             review.append(f"#{post['id']} Processing incomplete. See the local message log.")
+        elif post.get("privacy_fallback"):
+            review.append(f"#{post['id']} Privacy check incomplete. Only a limited aid request "
+                          "was used. See the local message log.")
     if len(review) == 1:
         review.append("No messages flagged for review.")
     write_file(data_dir / "side_note.txt", "\n".join(review) + "\n")
