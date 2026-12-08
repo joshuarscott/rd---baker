@@ -1,5 +1,3 @@
-"""Translate a coordinator's situation report from its redacted English draft."""
-
 from collections import Counter
 from itertools import groupby
 import json
