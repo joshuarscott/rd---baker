@@ -120,6 +120,22 @@ Each report entry shows the incident’s total message count and IDs. The Needs 
 lines quote redacted source text. The network estimate never supplies a named area.
 Both drafts stay local.
 
+## Choose a situation report language
+
+Start `python3 main.py` and type `report French` or `report Spanish` to
+translate the latest situation report. Type `report English` for English.
+
+To process a batch and generate a Spanish report:
+
+```sh
+python3 main.py data/phase2_test.json --report-language spanish --data-dir /tmp/reliefdesk-spanish-demo
+```
+
+The English draft is saved as `report.txt`. Translated drafts are saved as
+`report.french.txt` or `report.spanish.txt` in the same directory. Ollama Chat
+translates text from the redacted draft. Incident counts and message IDs are
+preserved. The separate authority note stays in English.
+
 ## Rubric
 **Peer evaluation (50%):** you will evaluate each of your teammates (not yourself) through the following questions.
 Your responses are confidential and will never be shared with teammates under any circumstance.

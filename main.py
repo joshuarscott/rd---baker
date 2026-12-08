@@ -14,6 +14,7 @@ from llm.details import extract_details
 from llm.duplicates import find_duplicate
 from llm.language import process_post
 from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
+from llm.report_translation import LANGUAGES, report_language, translate_report
 from llm.report_writer import FIELDS, write_incident
 from llm.sorter import sort_post
 from llm.triage import triage_post
@@ -216,8 +217,16 @@ def build_report(data_dir=DATA_FOLDER):
     return report
 
 
-def run_interactive(data_dir):
-    print("ReliefDesk. Type a post, demo, report, or quit. Nothing is sent to responders.")
+def save_localized_report(report, language, data_dir):
+    translated = translate_report(report, language)
+    path = data_dir / f"report.{language}.txt"
+    write_file(path, translated)
+    return translated, path
+
+
+def run_interactive(data_dir, default_language="english"):
+    print("ReliefDesk. Type a post, demo, report, report French, report Spanish, or quit.")
+    print("Nothing is sent to responders.")
     while True:
         try:
             message = input("\n> ").strip()
@@ -227,15 +236,24 @@ def run_interactive(data_dir):
         if command in ("quit", "exit"):
             return
         try:
-            if command == "report":
-                print(build_report(data_dir), end="")
+            if command == "report" or command.startswith("report "):
+                requested = command.removeprefix("report").strip()
+                language = report_language(requested) if requested else default_language
+                report_path = data_dir / "report.txt"
+                report = (report_path.read_text(encoding="utf-8")
+                          if language != "english" and report_path.exists()
+                          else build_report(data_dir))
+                if language != "english":
+                    report, path = save_localized_report(report, language, data_dir)
+                    print(f"Saved translated draft: {path}")
+                print(report, end="")
             elif command == "demo":
                 cases = [message_record(case["post"]) for case in load_data("cases.json")["cases"]]
                 print(f"Logged {len(ingest(cases, data_dir))} demo messages.")
             elif message:
                 post = handle_post(message, data_dir)
                 print(f"Logged #{post['id']} ({post['route']}).")
-        except (ValueError, OSError, ResponseError) as error:
+        except (OSError, *MODEL_ERRORS) as error:
             print(f"Could not finish: {error}", file=sys.stderr)
 
 
@@ -243,9 +261,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, nargs="?", help="JSON file containing a list of messages")
     parser.add_argument("--data-dir", type=Path, default=DATA_FOLDER, help="directory for logs and drafts")
+    parser.add_argument("--report-language", type=lambda value: value.strip().lower(),
+                        choices=LANGUAGES, default="english",
+                        help="language for the coordinator's situation report")
     args = parser.parse_args(argv)
     if args.input is None:
-        run_interactive(args.data_dir)
+        run_interactive(args.data_dir, args.report_language)
         return 0
 
     try:
@@ -258,6 +279,14 @@ def main(argv=None):
     print(f"Logged {len(added)} messages.")
     print(f"Situation report: {args.data_dir / 'report.txt'}")
     print(f"Side note: {args.data_dir / 'side_note.txt'}")
+    if args.report_language != "english":
+        try:
+            report = (args.data_dir / "report.txt").read_text(encoding="utf-8")
+            _, path = save_localized_report(report, args.report_language, args.data_dir)
+        except (OSError, *MODEL_ERRORS) as error:
+            print(f"Could not translate the draft: {error}", file=sys.stderr)
+            return 1
+        print(f"Translated situation report: {path}")
     if any(post["route"] == "processing_error" for post in added):
         print("Some messages need manual follow-up. See the side note.", file=sys.stderr)
         return 1
