@@ -14,6 +14,10 @@ from llm.details import extract_details
 from llm.duplicates import find_duplicate
 from llm.language import process_post
 from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
+from llm.report_translation import (
+    CONTENT_LABELS, LANGUAGES, LANGUAGE_NAMES, REVIEW_LABELS, report_language, translate_report,
+)
+from llm.report_view import render_report_html
 from llm.report_writer import FIELDS, write_incident
 from llm.sorter import sort_post
 from llm.triage import triage_post
@@ -216,8 +220,35 @@ def build_report(data_dir=DATA_FOLDER):
     return report
 
 
-def run_interactive(data_dir):
-    print("ReliefDesk. Type a post, demo, report, or quit. Nothing is sent to responders.")
+def save_localized_report(report, language, data_dir):
+    translated = translate_report(report, language)
+    path = data_dir / f"report.{language}.txt"
+    source_quotes = [
+        quote for line in report.splitlines()
+        for label, _, text in [line.partition(": ")]
+        if label in CONTENT_LABELS and text
+        for quote in text.split(" / ")
+    ]
+    html = render_report_html(translated, language, path.name, REVIEW_LABELS[language][1],
+                              source_quotes)
+    write_file(path, translated)
+    write_file(path.with_suffix(".html"), html)
+    return translated, path
+
+
+def show_localized_report_files(report, path, language):
+    print(f"Translated situation report: {path}")
+    print(f"Browser view: {path.with_suffix('.html').resolve().as_uri()}")
+    marker = f"  - [{REVIEW_LABELS[language][1]}]"
+    remaining = sum(line.startswith(marker) for line in report.splitlines())
+    if remaining:
+        print(f"Evidence lines marked for review in English: {remaining}", file=sys.stderr)
+
+
+def run_interactive(data_dir, default_language="english"):
+    print("ReliefDesk. Type a post, demo, report, languages, or quit.")
+    print("Choose a report language with a command like: report Haitian Creole")
+    print("Nothing is sent to responders.")
     while True:
         try:
             message = input("\n> ").strip()
@@ -227,15 +258,28 @@ def run_interactive(data_dir):
         if command in ("quit", "exit"):
             return
         try:
-            if command == "report":
-                print(build_report(data_dir), end="")
+            if command == "report" or command.startswith("report "):
+                requested = command.removeprefix("report").strip()
+                language = report_language(requested) if requested else default_language
+                report_path = data_dir / "report.txt"
+                report = (report_path.read_text(encoding="utf-8")
+                          if language != "english" and report_path.exists()
+                          else build_report(data_dir))
+                if language != "english":
+                    print(f"Preparing the {LANGUAGE_NAMES[language]} draft with Ollama…", flush=True)
+                    report, path = save_localized_report(report, language, data_dir)
+                print(report, end="")
+                if language != "english":
+                    show_localized_report_files(report, path, language)
+            elif command == "languages":
+                print("Report languages: " + ", ".join(LANGUAGE_NAMES.values()))
             elif command == "demo":
                 cases = [message_record(case["post"]) for case in load_data("cases.json")["cases"]]
                 print(f"Logged {len(ingest(cases, data_dir))} demo messages.")
             elif message:
                 post = handle_post(message, data_dir)
                 print(f"Logged #{post['id']} ({post['route']}).")
-        except (ValueError, OSError, ResponseError) as error:
+        except (OSError, *MODEL_ERRORS) as error:
             print(f"Could not finish: {error}", file=sys.stderr)
 
 
@@ -243,9 +287,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, nargs="?", help="JSON file containing a list of messages")
     parser.add_argument("--data-dir", type=Path, default=DATA_FOLDER, help="directory for logs and drafts")
+    parser.add_argument("--report-language", type=report_language,
+                        choices=LANGUAGES, default="english",
+                        help="language for the coordinator's situation report")
     args = parser.parse_args(argv)
     if args.input is None:
-        run_interactive(args.data_dir)
+        run_interactive(args.data_dir, args.report_language)
         return 0
 
     try:
@@ -258,6 +305,16 @@ def main(argv=None):
     print(f"Logged {len(added)} messages.")
     print(f"Situation report: {args.data_dir / 'report.txt'}")
     print(f"Side note: {args.data_dir / 'side_note.txt'}")
+    if args.report_language != "english":
+        try:
+            language = args.report_language
+            print(f"Preparing the {LANGUAGE_NAMES[language]} draft with Ollama…", flush=True)
+            report = (args.data_dir / "report.txt").read_text(encoding="utf-8")
+            translated, path = save_localized_report(report, language, args.data_dir)
+        except (OSError, *MODEL_ERRORS) as error:
+            print(f"Could not translate the draft: {error}", file=sys.stderr)
+            return 1
+        show_localized_report_files(translated, path, language)
     if any(post["route"] == "processing_error" for post in added):
         print("Some messages need manual follow-up. See the side note.", file=sys.stderr)
         return 1
