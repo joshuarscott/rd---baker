@@ -144,9 +144,15 @@ quit
 The first message gives the quantity and the time the medication spoiled.
 The coordinator still needs to ask when the replacement is needed. The second
 message supplies that deadline. The check uses the location stated for the
-request. Phone-network coordinates and receipt timestamps stay out of the
+request. Quantities keep qualifications such as `10–12` or `at least 12`.
+When a post assigns different deadlines to different supplies, the check quotes
+the delivery instructions so the coordinator can see which time goes with which item.
+Phone-network coordinates and receipt timestamps stay out of the
 assessment. Offers, restricted messages and incomplete privacy checks are
-excluded. A coordinator can compare the suggestions with the displayed request.
+excluded. The menu marks a record as `[verify request]` if intake classified
+it as a report but the redacted wording contains a direct request. Selecting
+that ID checks whether the request is still active before suggesting questions.
+The saved classification stays intact.
 
 Run `python3 -m unittest discover -s tests` for the offline checks. With
 `llama3.2` available locally, run

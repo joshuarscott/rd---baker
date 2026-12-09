@@ -1,6 +1,6 @@
 """Coordinator workflow, source grounding, and opt-in local model checks."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import main
-from llm.missing_details import check_missing_details, is_request, read_assessment
+from llm.missing_details import check_missing_details, is_request, read_assessment, request_clauses, request_status
 
 
 INSULIN = "Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today."
@@ -37,7 +37,7 @@ class MissingDetailsTests(unittest.TestCase):
                        {"kind": "offer"}, {"kind": "report"}, {"privacy_fallback": True},
                        {"text": ""}):
             with self.subTest(fields=fields):
-                self.assertFalse(is_request(request(**fields)))
+                self.assertIsNone(request_status(request(**fields)))
 
     def test_cli_selects_exact_id_and_never_writes_the_log(self):
         records = [request(id=1, text="We need drinking water at Pine Mall."),
@@ -101,9 +101,107 @@ class MissingDetailsTests(unittest.TestCase):
             main.show_missing_details(Path(directory), "")
         self.assertIn("No eligible requests", out.getvalue())
 
+    def test_quantities_keep_bounds_across_word_order_and_inventory_changes(self):
+        amounts = ("2", "1.5", "1/2", "at least 5", "about 20", "2-4", "10–12",
+                   "2 to 4", "between 3 and 7")
+        for item in ("blankets", "radios", "bottles"):
+            for amount in amounts:
+                wanted = f"{amount} {item}"
+                active = f"please send {wanted}"
+                for text in (active, f"We have 30 {item}, {active}.",
+                             f"{active}, we already have 30 {item}.",
+                             f"I can deliver 30 {item} but {active}."):
+                    with self.subTest(text=text):
+                        source = "\n".join(request_clauses(text))
+                        supplies, _ = read_assessment(answer([(item, "")]), source)
+                        self.assertEqual(supplies, {item: wanted})
+
+    def test_counts_for_two_destinations_keep_both_destinations(self):
+        text = "We need 5 blankets at West Gate and 8 blankets at East Gate."
+        supplies, _ = read_assessment(answer([("blankets", "5 blankets")]), text)
+        self.assertIn("5 blankets at West Gate", supplies["blankets"])
+        self.assertIn("8 blankets at East Gate", supplies["blankets"])
+
+    def test_elapsed_duration_cannot_be_used_as_a_deadline(self):
+        text = "Please send food after the truck broke down two hours ago."
+        _, deadline = read_assessment(answer([("food", "")], "two hours"), text)
+        self.assertEqual(deadline, "")
+
+    def test_canceled_request_does_not_generate_a_new_follow_up(self):
+        with patch("llm.missing_details.ollama.chat") as chat:
+            result = check_missing_details(request("We no longer need 40 blankets."))
+        chat.assert_not_called()
+        self.assertIn("no current request could be verified", result)
+
+    def test_command_spacing_and_model_outage_preserve_log_and_menu(self):
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "posts.json"
+            log.write_text(json.dumps([request()]))
+            original = log.read_bytes()
+            with (redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err,
+                  patch("builtins.input", side_effect=[" CHECK  DETAILS\t#11 ", "languages", "quit"]),
+                  patch("main.handle_post") as ingest,
+                  patch("llm.missing_details.ollama.chat", side_effect=ConnectionError("Ollama offline"))):
+                main.run_interactive(Path(directory))
+            ingest.assert_not_called()
+            self.assertIn("Ollama offline", err.getvalue())
+            self.assertIn("Report languages", out.getvalue())
+            self.assertEqual(log.read_bytes(), original)
+
+    def test_intent_review_uses_only_redacted_text_and_leaves_record_unchanged(self):
+        p = request("Please send 5 blankets to Pine Mall.", kind="report", sender="private-sender")
+        before = json.dumps(p)
+        self.assertEqual(request_status(p), "verify")
+        self.assertFalse(is_request(p))
+        self.assertTrue(is_request({**p, "kind": "request"}))
+        with patch("llm.missing_details.ollama.chat", return_value=reply('{"intent":"closed"}')) as chat:
+            self.assertIn("no current request", check_missing_details(p))
+            self.assertEqual(chat.call_args.kwargs["messages"][1]["content"], p["text"])
+            self.assertEqual(chat.call_count, 1)
+        self.assertEqual(json.dumps(p), before)
+        for fields in ({"privacy_fallback": True}, {"route": "review"}, {"route": "processing_error"},
+                       {"kind": "offer"}):
+            self.assertIsNone(request_status({**p, **fields}))
+
 
 @unittest.skipUnless(os.getenv("RELIEFDESK_LIVE_TEST") == "1", "requires local Ollama llama3.2")
 class LiveMissingDetailsTests(unittest.TestCase):
+    def test_recheck_current_closed_and_conditional_records(self):
+        for text, active in [
+            ("We already have 20 blankets, please send 5 blankets to Pine Mall by noon.", True),
+            ("Please send 10–12 blankets to Pine Mall by 5 pm tomorrow.", True),
+            ("Please send 5 blankets was the old appeal. Everything has arrived. No further help is needed.", False),
+            ("Please send 5 blankets if we lose power. This is a drill and we have enough now.", False),
+        ]:
+            with self.subTest(text=text):
+                result = check_missing_details(request(text, kind="report"))
+                self.assertEqual("Suggested follow-up:" in result, active)
+                self.assertEqual("no current request could be verified" in result, not active)
+
+    def test_fresh_intake_to_coordinator_menu(self):
+        messages = [
+            "We already have 20 blankets, please send 5 blankets to Pine Mall by noon.",
+            "Please send 10–12 blankets to Pine Mall by 5 pm tomorrow.",
+            "Pine Mall needs water by noon and blankets by Friday.",
+        ]
+        with TemporaryDirectory() as directory:
+            data = Path(directory)
+            main.ingest([main.message_record(text) for text in messages], data)
+            log = (data / "posts.json").read_bytes()
+            commands = ["check details 1", "CHECK   DETAILS 2", "check details 3", "quit"]
+            with redirect_stdout(StringIO()) as out, patch("builtins.input", side_effect=commands):
+                main.run_interactive(data)
+            self.assertEqual((data / "posts.json").read_bytes(), log)
+        sections = out.getvalue().split("Missing Details Check for message #")[1:]
+        self.assertEqual(len(sections), 3, out.getvalue())
+        for section, facts in zip(sections, [
+                ("5 blankets", "by noon"), ("10–12 blankets", "5 pm tomorrow"),
+                ("water by noon", "blankets by Friday")]):
+            displayed = section.partition("Location: Pine Mall")[2]
+            for fact in facts:
+                self.assertIn(fact, displayed)
+        self.assertNotIn("20 blankets", sections[0].partition("Location: Pine Mall")[2])
+
     def test_follow_up_questions_and_known_quantities(self):
         # Each case states all expected follow-up questions and selected known facts.
         when = "When is the help needed?"
@@ -145,6 +243,24 @@ class LiveMissingDetailsTests(unittest.TestCase):
                      needs=["blankets", "flashlights"]), [], ["4 blankets", "2 flashlights", "8 pm"]),
             (request("We need 8 blankets in Maple Shelter before lunch.", area="Maple Shelter",
                      places=["Maple Shelter"], needs=["blankets"]), [], ["8 blankets", "before lunch"]),
+            (request("We already have 20 blankets, please send 5 blankets to Pine Mall by noon.",
+                     needs=["blankets"]), [], ["5 blankets", "noon"]),
+            (request("We do not need 40 blankets. Please send 5 blankets to Pine Mall by noon.",
+                     needs=["blankets"]), [], ["5 blankets", "noon"]),
+            (request("Please send 10–12 blankets to Pine Mall by 5 pm tomorrow.", needs=["blankets"]),
+             [], ["10–12 blankets", "5 pm tomorrow"]),
+            (request("Please send at least 12 blankets to Pine Mall by 5 pm.", needs=["blankets"]),
+             [], ["at least 12 blankets", "5 pm"]),
+            (request("We needed blankets by noon yesterday. Please send water to Pine Mall.",
+                     needs=["water"]), [water, when], []),
+            (request("Please send water to Pine Mall. The deadline is noon tomorrow.", needs=["water"]),
+             [water], ["noon tomorrow"]),
+            (request("Pine Mall needs water by noon and blankets by Friday.", needs=["water", "blankets"]),
+             [water, "What quantity of blankets is needed?"], ["water by noon", "blankets by Friday"]),
+            (request("Please send these items to Pine Mall by noon: blankets (6), flashlights (2).",
+                     needs=["blankets", "flashlights"]), [], ["blankets (6)", "flashlights (2)", "noon"]),
+            (request("We can deliver 20 blankets and need 5 blankets at Pine Mall by noon.",
+                     needs=["blankets"]), [], ["5 blankets", "noon"]),
         ]
         for post, questions, facts in cases:
             with self.subTest(source=post["text"]):

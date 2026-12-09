@@ -32,7 +32,7 @@ In an early run the model found “doses of insulin” and still asked how many 
 
 Timing needed a separate check. I used a request for a mechanic with a breakdown time of 2 p.m., then tried the whole workflow in Spanish. On one run the English translation said “before lunch,” and the checker still asked when the blankets were needed. I added support for deadlines tied to everyday events and kept that exact English sentence in the test set so the case can be repeated even if a later translation uses different wording.
 
-## 最终验证 / What passed
+## 第一轮验证 / Initial test results
 
 | 验证 / Check | 结果 / Result |
 |---|---|
@@ -41,6 +41,27 @@ Timing needed a separate check. I used a request for a mechanic with a breakdown
 | Phase 2 批处理 / Batch regression | 从空目录重新导入 52 条消息，得到 7 个事件。三组分别有 20、15、10 条来源，另有 4 个独立事件。两条无关消息和第 46 条单独审阅消息也按预期处理。 / A fresh 52-message run produced 7 incidents. Three groups had 20, 15 and 10 messages, and four incidents had one message each. Two unrelated posts and restricted message #46 were routed as expected. |
 | 同地点的两条求助 / Two requests at one site | 在同一份日志里分别检查 #1 和 #11。#1 追问饮用水数量，#11 保留 6 剂胰岛素。检查前后日志、报告和单独审阅文件逐字节一致。 / Checking #1 and #11 separately kept the water and insulin requests distinct. The saved log, report and review note were byte-identical before and after both checks. |
 | 命令行和翻译 / CLI and translation | 两条新录入的英文消息重现了“补上 6 p.m. 后追问消失”的结果。西语录入也通过了检查，并生成西语 TXT 和 HTML。该次报告导出中，一条翻译证据触发了团队原有的英文回退标记。 / Two freshly entered English posts reproduced the 6 p.m. demo. Spanish intake also passed and produced Spanish TXT and HTML drafts. In that export, one evidence line retained its English text with the team’s translation-review marker. |
+
+## 再查一遍时发现的问题 / What the second review caught
+
+第一版的 19 个测试都通过了。我把消息改成“我们已经有 20 条毯子，请再送 5 条”，程序却显示需要 20 条。读代码后发现，只要单位相同，它就取原文里第一个匹配的数字。现在先找当前求助的语句，再判断数量。库存、捐赠和已撤销的需求都有单独的对照样例。我还查了范围和分数。原先 `10–12` 会变成 `12`，`1/2` 会变成 `2`。现在显示原文里的完整数量，包括“至少”和“大约”等限定词。清单里的 `blankets (6)` 也能读出数量。
+
+All 19 original tests passed. Then I changed a message to say the writer had 20 blankets and wanted five more. The screen showed 20. The checker had taken the first count next to “blankets,” so I changed it to find the current request before matching the number. I also tried ranges and fractions. The old code shortened `10–12` to `12` and read `1/2` as `2`. The display now keeps the full count, including qualifiers such as “at least” and “about.” It also reads itemized counts such as `blankets (6)`.
+
+时间测试里，两个很小的改动就改变了结果。把 “The deadline is noon tomorrow” 单独写成一句，原版会漏掉它。写成“水要在中午前送到，毯子要在周五前送到”，则只留下中午。现在会保留独立的截止时间，以及同帖内分别说明物资和送达时间的原句。另一个操作问题出现在命令行。以前输入 `CHECK   DETAILS 11` 可能被当成新消息保存。现在多空格和制表符都能正常选择编号。模拟 Ollama 离线时，错误会返回菜单，日志内容保持一致。
+
+Two small edits exposed different timing errors. Moving “The deadline is noon tomorrow” into its own sentence made the time disappear. Asking for water by noon and blankets by Friday left only the first deadline on screen. The checker now keeps a deadline stated separately and quotes the delivery instructions when different items have different deadlines. I also found that extra spaces in `CHECK   DETAILS 11` could turn a lookup into a new post. Spaces and tabs now work in that command. With Ollama disconnected in a simulated test, the menu remained usable and the log kept its original contents.
+
+最后，我从空日志重新输入了三条消息。前两条在上游被归成普通报告，所以即使模型单测给出正确数量，协调员还是打不开它们。现在，已经脱敏、含明确求助语句但归类为报告的消息，会在菜单显示 `[verify request]`。选中编号后，模型根据整条消息复核求助是否仍有效。我用两条当前请求、一条已满足的旧请求和一条假设性演练作了对照。只有两条当前请求进入了详情检查。这次复核不会改写原有分类。
+
+Finally, I entered three messages into an empty log. Intake had labeled the first two as reports, which left a coordinator unable to open them even though the checker handled their quantities correctly in isolation. The menu now marks a redacted report with a direct appeal as `[verify request]`. Selecting it checks the full message for a current need. In a four-way comparison, the two current requests opened, while a fulfilled appeal and a hypothetical drill produced no follow-up questions. The original classifications stayed in the log.
+
+| 第二轮验证 / Second review | 结果 / Result |
+|---|---|
+| 测试套件 / Test suite | 启用本机 Ollama 后，27/27 个测试方法通过，其中 24 个可离线运行。 / All 27 test methods passed with local Ollama enabled. Of these, 24 also run offline. |
+| 数量组合 / Quantity variations | 3 种物资 × 9 种数量写法 × 4 种句序或库存语境，108/108 个组合保留了预期数量。 / All 108 combinations of three items, nine quantity expressions and four request or inventory contexts preserved the expected count. |
+| 真实模型 / Live model | 30 条消息逐项核对问题与已知事实；另测 4 条分类复核消息，并把 3 条新消息从录入跑到命令行查询。部分用例刻意复用同一句，以比较不同入口。 / The live checks covered 30 assessments, four intent reviews and three fresh messages from intake to menu selection. Some inputs were deliberately reused across entry points. |
+| 团队数据 / Team batch | 52 条原始消息重新生成 7 个事件。查询同地点的 #1 和 #11、受限的 #46，以及无效编号后，日志、报告和单独审阅文件的 SHA-256 均保持一致。 / The 52-post batch produced seven incidents. After selecting #1, #11, restricted #46 and an invalid ID, all three saved files retained their original SHA-256 hashes. |
 
 ## 文件和复现 / Files and reproduction
 

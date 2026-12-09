@@ -13,7 +13,7 @@ from httpx import RequestError
 from llm.details import extract_details
 from llm.duplicates import find_duplicate
 from llm.language import process_post
-from llm.missing_details import check_missing_details, is_request
+from llm.missing_details import check_missing_details, request_status
 from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
 from llm.report_translation import (
     CONTENT_LABELS, LANGUAGES, LANGUAGE_NAMES, REVIEW_LABELS, report_language, translate_report,
@@ -249,20 +249,21 @@ def show_localized_report_files(report, path, language):
 def show_missing_details(data_dir, selection):
     posts = read_posts(data_dir)
     if not selection:
-        requests = [post for post in posts if is_request(post)]
+        requests = [(post, status) for post in posts if (status := request_status(post))]
         if not requests:
             print("No eligible requests. Log a request first.")
             return
         print("Select a message with 'check details ID':")
-        for post in requests:
-            print(f"#{post['id']}  {post['text'][:100]}")
+        for post, status in requests:
+            label = " [verify request]" if status == "verify" else ""
+            print(f"#{post['id']}{label}  {post['text'][:100]}")
         return
     if not re.fullmatch(r"#?[1-9]\d*", selection):
         print("Use 'check details' to list requests, or 'check details 11' to select one.")
         return
     message_id = int(selection.lstrip("#"))
-    post = next((post for post in posts if post["id"] == message_id), None)
-    if post is None or not is_request(post):
+    post = next((post for post in posts if isinstance(post, dict) and post.get("id") == message_id), None)
+    if not request_status(post):
         print(f"No eligible request with ID #{message_id}. Type 'check details' to see available IDs.")
         return
     print(check_missing_details(post))
@@ -277,7 +278,7 @@ def run_interactive(data_dir, default_language="english"):
             message = input("\n> ").strip()
         except EOFError:
             return
-        command = message.lower()
+        command = " ".join(message.lower().split())
         if command in ("quit", "exit"):
             return
         try:
