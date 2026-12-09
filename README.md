@@ -120,6 +120,39 @@ Each report entry shows the incident’s total message count and IDs. The Needs 
 lines quote redacted source text. The network estimate never supplies a named area.
 Both drafts stay local.
 
+## Check a request for missing details
+
+Open the interactive program using the same data directory you used to log the
+messages. Type `check details` to list eligible requests. Select a message ID,
+for example `check details 11`. The coordinator sees the redacted English
+message, its known location, quantities for individual supplies, and any stated
+time the help is needed. Suggested questions cover missing information.
+The check runs locally with Ollama Chat. It reads one message at a time and
+leaves the message log and reports untouched.
+
+For a short demo, run `python3 main.py --data-dir /tmp/reliefdesk-details-demo`
+with a new directory. Enter these lines one at a time:
+
+```text
+Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today.
+check details 1
+Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today. We need it by 6 p.m.
+check details 2
+quit
+```
+
+The first message gives the quantity and the time the medication spoiled.
+The coordinator still needs to ask when the replacement is needed. The second
+message supplies that deadline. The check uses the location stated for the
+request. Phone-network coordinates and receipt timestamps stay out of the
+assessment. Offers, restricted messages and incomplete privacy checks are
+excluded. A coordinator can compare the suggestions with the displayed request.
+
+Run `python3 -m unittest discover -s tests` for the offline checks. With
+`llama3.2` available locally, run
+`RELIEFDESK_LIVE_TEST=1 python3 -m unittest discover -s tests` to include
+the live missing-details scenarios.
+
 ## Choose a situation report language
 
 Start `python3 main.py` and type `languages` to see the available choices.

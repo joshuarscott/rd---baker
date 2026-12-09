@@ -13,6 +13,7 @@ from httpx import RequestError
 from llm.details import extract_details
 from llm.duplicates import find_duplicate
 from llm.language import process_post
+from llm.missing_details import check_missing_details, is_request
 from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
 from llm.report_translation import (
     CONTENT_LABELS, LANGUAGES, LANGUAGE_NAMES, REVIEW_LABELS, report_language, translate_report,
@@ -245,8 +246,30 @@ def show_localized_report_files(report, path, language):
         print(f"Evidence lines marked for review in English: {remaining}", file=sys.stderr)
 
 
+def show_missing_details(data_dir, selection):
+    posts = read_posts(data_dir)
+    if not selection:
+        requests = [post for post in posts if is_request(post)]
+        if not requests:
+            print("No eligible requests. Log a request first.")
+            return
+        print("Select a message with 'check details ID':")
+        for post in requests:
+            print(f"#{post['id']}  {post['text'][:100]}")
+        return
+    if not re.fullmatch(r"#?[1-9]\d*", selection):
+        print("Use 'check details' to list requests, or 'check details 11' to select one.")
+        return
+    message_id = int(selection.lstrip("#"))
+    post = next((post for post in posts if post["id"] == message_id), None)
+    if post is None or not is_request(post):
+        print(f"No eligible request with ID #{message_id}. Type 'check details' to see available IDs.")
+        return
+    print(check_missing_details(post))
+
+
 def run_interactive(data_dir, default_language="english"):
-    print("ReliefDesk. Type a post, demo, report, languages, or quit.")
+    print("ReliefDesk. Type a post, demo, report, languages, check details, or quit.")
     print("Choose a report language with a command like: report Haitian Creole")
     print("Nothing is sent to responders.")
     while True:
@@ -271,6 +294,8 @@ def run_interactive(data_dir, default_language="english"):
                 print(report, end="")
                 if language != "english":
                     show_localized_report_files(report, path, language)
+            elif command == "check details" or command.startswith("check details "):
+                show_missing_details(data_dir, command.removeprefix("check details").strip())
             elif command == "languages":
                 print("Report languages: " + ", ".join(LANGUAGE_NAMES.values()))
             elif command == "demo":
