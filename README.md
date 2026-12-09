@@ -87,6 +87,106 @@ Before you hand in, check that your assistant works as it should. Cidney will ev
 
 Cidney then reads your `data/report.txt` and your side note. Start the run with `data/posts.json` as an empty list (`[]`).
 
+### Run the team’s test
+
+Install the Python dependency and make sure Ollama is running with `llama3.2` available.
+
+```sh
+python3 -m pip install -r requirements.txt
+ollama pull llama3.2
+python3 main.py data/phase2_test.json
+```
+
+Run the final command from the repository root with a fresh `data/posts.json` containing `[]`.
+Batch input appends to the message log. To run a clean test without wiping an existing log,
+use `--data-dir` with a new directory, such as
+`python3 main.py data/phase2_test.json --data-dir /tmp/reliefdesk-test-01`.
+Run `python3 main.py` for interactive entry.
+
+The test has 52 messages. It includes English, French, and Spanish reports, two separate incidents
+at Pine Mall, one incident with no named place, and fictional contact details in reportable and
+flagged messages. A clean run should produce the following.
+
+- `data/report.txt` has seven incidents. The groups are 20 reports about rescue and water at
+  Pine Mall, 15 about the Cedar Bridge washout, 10 about Maple Shelter’s broken heating and
+  blanket need, and four single reports.
+- `data/side_note.txt` is the **side note for authorities**. It contains the unbelievable
+  report about a mountain-high wave, with its message ID and personal details redacted.
+- `data/posts.json` logs all 52 message IDs and retains the sender, timestamp, and network
+  location when provided. The log marks the two unrelated questions as unusual. A processing
+  failure is flagged for human follow-up by message ID. Keep this local log private.
+
+Each report entry shows the incident’s total message count and IDs. The Needs and Damage
+lines quote redacted source text. The network estimate never supplies a named area.
+Both drafts stay local.
+
+## Check a request for missing details
+
+Open the interactive program using the same data directory you used to log the
+messages. Type `check details` to list eligible requests. Select a message ID,
+for example `check details 11`. The coordinator sees the redacted English
+message, its known location, quantities for individual supplies, and any stated
+time the help is needed. Suggested questions cover missing information.
+The check runs locally with Ollama Chat. It reads one message at a time and
+leaves the message log and reports untouched.
+
+For a short demo, run `python3 main.py --data-dir /tmp/reliefdesk-details-demo`
+with a new directory. Enter these lines one at a time:
+
+```text
+Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today.
+check details 1
+Need 6 doses of insulin at Pine Mall for people whose medication spoiled in a refrigerator earlier today. We need it by 6 p.m.
+check details 2
+quit
+```
+
+The first message gives the quantity and the time the medication spoiled.
+The coordinator still needs to ask when the replacement is needed. The second
+message supplies that deadline. The check uses the location stated for the
+request. Quantities keep qualifications such as `10–12` or `at least 12`.
+When a post assigns different deadlines to different supplies, the check quotes
+the delivery instructions so the coordinator can see which time goes with which item.
+Phone-network coordinates and receipt timestamps stay out of the
+assessment. Offers, restricted messages and incomplete privacy checks are
+excluded. The menu marks a record as `[verify request]` if intake classified
+it as a report but the redacted wording contains a direct request. Selecting
+that ID checks whether the request is still active before suggesting questions.
+The saved classification stays intact.
+
+Run `python3 -m unittest discover -s tests` for the offline checks. With
+`llama3.2` available locally, run
+`RELIEFDESK_LIVE_TEST=1 python3 -m unittest discover -s tests` to include
+the live missing-details scenarios.
+
+## Choose a situation report language
+
+Start `python3 main.py` and type `languages` to see the available choices.
+Type `report French`, `report Spanish`, `report Haitian Creole`, or `report Urdu`
+to translate the latest situation report. Type `report English` for English.
+
+To process a batch and generate a Spanish report:
+
+```sh
+python3 main.py data/phase2_test.json --report-language spanish --data-dir /tmp/reliefdesk-spanish-demo
+```
+
+The English draft is saved as `report.txt`. Translated drafts are saved as
+`report.french.txt`, `report.spanish.txt`, `report.haitian-creole.txt`, or
+`report.urdu.txt` in the same directory. Ollama Chat translates the redacted
+evidence in each incident. The translated draft keeps the area names, counts,
+and message IDs so a coordinator can compare it with the English draft. If an
+evidence line cannot be translated without losing details such as a number
+or redaction marker, it appears in English and is marked for review. The
+separate authority note stays in English.
+
+Each translation also has a browser view with the same filename ending in
+`.html`. Open the link shown in the terminal to see incidents grouped into
+cards. The browser view works offline, prints cleanly, and displays Urdu
+right-to-left. Its header links back to the English source and translated text.
+Expand the English text below any translated evidence line to compare them on
+the same page.
+
 ## Rubric
 **Peer evaluation (50%):** you will evaluate each of your teammates (not yourself) through the following questions.
 Your responses are confidential and will never be shared with teammates under any circumstance.

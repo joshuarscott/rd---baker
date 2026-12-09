@@ -82,7 +82,7 @@ Output:</query>"""
     return prompt
 
 
-def sort_post(post):
+def sort_post(post, *, include_all=False):
     prompt = build_prompt(post)
     tries = 0
 
@@ -112,7 +112,10 @@ def sort_post(post):
                 if category in needs:
                     need_type = category
                     break
-            return {"need_type": need_type, "urgency": urgency}
+            result = {"need_type": need_type, "urgency": urgency}
+            if include_all:
+                result["need_types"] = [category for category in NEED_TYPES if category in needs]
+            return result
 
     raise ValueError("Sorter received no usable answer after 3 tries")
 
