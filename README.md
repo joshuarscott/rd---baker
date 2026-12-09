@@ -120,6 +120,24 @@ Each report entry shows the incident’s total message count and IDs. The Needs 
 lines quote redacted source text. The network estimate never supplies a named area.
 Both drafts stay local.
 
+## View the privacy audit
+
+Type `privacy audit` in ReliefDesk, or run `python3 main.py --privacy-audit`
+to inspect a saved log. Add `--data-dir` to select the directory used during
+intake. Viewing the audit is read-only and runs without Ollama.
+
+The audit shows how many messages completed a privacy check, how many had
+replacements, and how many occurrences of each type were removed from message
+text. Sender contact details replaced with `[CONTACT]` have their own count.
+Blank messages, incomplete checks, limited aid requests kept after a failed
+check, and older records without audit data each have a status count. The
+redaction totals include replacements from completed checks only.
+
+The audit contains counts and warnings. The underlying `posts.json` file can
+still contain original sender, time, and location metadata. For dashboard
+integration, `llm.privacy_audit.summarize_privacy_audit(posts)` returns the
+same totals and warnings as a JSON-serializable dictionary.
+
 ## Check a request for missing details
 
 Open the interactive program using the same data directory you used to log the

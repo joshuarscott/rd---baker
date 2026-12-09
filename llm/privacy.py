@@ -179,11 +179,15 @@ def find_context_names(text):
     return explicit, subjects
 
 
-def redact(text):
+def redact(text, *, include_counts=False):
+    """Redact text and optionally count replacements by category."""
     if not isinstance(text, str):
         raise ValueError("text must be a string")
     if not text.strip():
-        return {"redacted_text": text, "items_hidden": 0}
+        result = {"redacted_text": text, "items_hidden": 0}
+        if include_counts:
+            result["removed_by_type"] = {}
+        return result
 
     # Hide existing labels from extraction, while retaining the original text
     # for replacements. This prevents the model from treating labels as data.
@@ -243,12 +247,18 @@ def redact(text):
 
     # Slice the original once so replacement labels cannot be redacted again.
     pieces = []
+    removed_by_type = {}
     position = 0
     for start, end, key in sorted(selected):
         pieces.extend([text[position:start], PLACEHOLDERS[key]])
         position = end
+        if include_counts:
+            removed_by_type[key] = removed_by_type.get(key, 0) + 1
     pieces.append(text[position:])
-    return {"redacted_text": "".join(pieces), "items_hidden": len(selected)}
+    result = {"redacted_text": "".join(pieces), "items_hidden": len(selected)}
+    if include_counts:
+        result["removed_by_type"] = removed_by_type
+    return result
 
 
 if __name__ == "__main__":
