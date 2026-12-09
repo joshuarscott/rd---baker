@@ -15,6 +15,7 @@ from llm.duplicates import find_duplicate
 from llm.language import process_post
 from llm.missing_details import check_missing_details, request_status
 from llm.privacy import PrivacyExtractionError, recover_safe_requests, redact
+from llm.privacy_audit import format_privacy_audit, summarize_privacy_audit
 from llm.report_translation import (
     CONTENT_LABELS, LANGUAGES, LANGUAGE_NAMES, REVIEW_LABELS, report_language, translate_report,
 )
@@ -63,31 +64,40 @@ def log_post(record, posts):
         "text": "", "language": None, "route": "processing_error",
         "need_type": "other", "urgency": None, "kind": "report", "places": [],
         "needs": [], "amounts": [], "times": [], "duplicate_of": None,
+        "privacy_audit": {"status": "incomplete"},
     }
 
     if not record["message"].strip():
         post["route"] = "unusual"
+        post["privacy_audit"]["status"] = "skipped"
         return post
 
     try:
         language = process_post(record["message"])
         english = language["english"]
         sender = record["sender"]
+        sender_contacts = 0
         if isinstance(sender, str) and sender.strip() and (
             "@" in sender or len(re.findall(r"\d", sender)) >= 7
         ):
-            english = re.sub(r"(?<!\w)" + re.escape(sender) + r"(?!\w)",
-                             "[CONTACT]", english, flags=re.IGNORECASE)
+            english, sender_contacts = re.subn(r"(?<!\w)" + re.escape(sender) + r"(?!\w)",
+                                               "[CONTACT]", english, flags=re.IGNORECASE)
         post["language"] = language["language"]
         try:
-            post["text"] = redact(english)["redacted_text"]
+            redaction = redact(english, include_counts=True)
         except PrivacyExtractionError:
             post["text"] = recover_safe_requests(english)
             if not post["text"]:
                 return post
             post["privacy_fallback"] = True
+            post["privacy_audit"]["status"] = "fallback"
             triage = {"route": "incident", "place": ""}
         else:
+            post["text"] = redaction["redacted_text"]
+            removed_by_type = redaction["removed_by_type"]
+            if sender_contacts:
+                removed_by_type["sender_contacts"] = sender_contacts
+            post["privacy_audit"] = {"status": "completed", "removed_by_type": removed_by_type}
             triage = triage_post(post["text"])
     except MODEL_ERRORS:
         # Preserve the message ID and contact record so a person can follow up.
@@ -269,8 +279,12 @@ def show_missing_details(data_dir, selection):
     print(check_missing_details(post))
 
 
+def show_privacy_audit(data_dir):
+    print(format_privacy_audit(summarize_privacy_audit(read_posts(data_dir))))
+
+
 def run_interactive(data_dir, default_language="english"):
-    print("ReliefDesk. Type a post, demo, report, languages, check details, or quit.")
+    print("ReliefDesk. Type a post, demo, report, languages, check details, privacy audit, or quit.")
     print("Choose a report language with a command like: report Haitian Creole")
     print("Nothing is sent to responders.")
     while True:
@@ -297,6 +311,8 @@ def run_interactive(data_dir, default_language="english"):
                     show_localized_report_files(report, path, language)
             elif command == "check details" or command.startswith("check details "):
                 show_missing_details(data_dir, command.removeprefix("check details").strip())
+            elif command == "privacy audit":
+                show_privacy_audit(data_dir)
             elif command == "languages":
                 print("Report languages: " + ", ".join(LANGUAGE_NAMES.values()))
             elif command == "demo":
@@ -313,10 +329,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, nargs="?", help="JSON file containing a list of messages")
     parser.add_argument("--data-dir", type=Path, default=DATA_FOLDER, help="directory for logs and drafts")
+    parser.add_argument("--privacy-audit", action="store_true", help="show the saved privacy audit and exit")
     parser.add_argument("--report-language", type=report_language,
                         choices=LANGUAGES, default="english",
                         help="language for the coordinator's situation report")
     args = parser.parse_args(argv)
+    if args.privacy_audit:
+        if args.input is not None:
+            parser.error("--privacy-audit reads an existing log. Use --data-dir to select it.")
+        try:
+            show_privacy_audit(args.data_dir)
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"Could not read the privacy audit: {error}\n")
+        return 0
     if args.input is None:
         run_interactive(args.data_dir, args.report_language)
         return 0
