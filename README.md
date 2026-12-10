@@ -120,6 +120,11 @@ Each report entry shows the incident’s total message count and IDs. The Needs 
 lines quote redacted source text. The network estimate never supplies a named area.
 Both drafts stay local.
 
+Reports about the same event may be grouped when one message gives a landmark
+and another gives a nearby street or a more general area. Matching checks the
+event details as well as the place description. Separate offers appear under
+**Offers** with any amount stated in the source.
+
 ## View the privacy audit
 
 Type `privacy audit` in ReliefDesk, or run `python3 main.py --privacy-audit`

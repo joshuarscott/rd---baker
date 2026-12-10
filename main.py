@@ -167,7 +167,9 @@ def group_by_area(posts):
             continue
         root = post
         visited = {post["id"]}
-        while root["duplicate_of"] in by_id and root["duplicate_of"] not in visited:
+        while (post.get("kind") != "offer" and root["duplicate_of"] in by_id
+               and root["duplicate_of"] not in visited
+               and by_id[root["duplicate_of"]].get("kind") != "offer"):
             root = by_id[root["duplicate_of"]]
             visited.add(root["id"])
         incidents.setdefault(root["id"], []).append(post)
@@ -212,11 +214,14 @@ def build_report(data_dir=DATA_FOLDER):
         lines.extend(["", area])
         for members in incidents:
             texts = [post["text"] for post in members]
+            lines.append(f"Incident {message_references(members)}")
+            if members[0].get("kind") == "offer":
+                lines.append("Offers: " + " ".join(texts[0].split()))
+                continue
             try:
                 section = write_incident(area, texts)
             except MODEL_ERRORS:
                 section = {}
-            lines.append(f"Incident {message_references(members)}")
             both = [quote for quote in section.get("needs", []) if quote in section.get("damage", [])]
             for field in FIELDS:
                 quotes = [quote for quote in section.get(field, []) if quote not in both]

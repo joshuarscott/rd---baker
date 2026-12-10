@@ -51,6 +51,14 @@ class ReportTranslationTests(unittest.TestCase):
         chat.assert_not_called()
         self.assertEqual(report_language("ur"), "urdu")
 
+    def test_spanish_labels_offers_separately(self):
+        draft = DRAFT.replace("Needs: Pine Mall needs 25 blankets. / Contact [NAME].",
+                              "Offers: Pine Mall can provide 25 blankets.")
+        with patch("llm.report_translation.chat", return_value=reply("Pine Mall ofrece 25 mantas.")):
+            report = translate_report(draft, "spanish")
+        self.assertIn("Ofertas:\n  - Pine Mall ofrece 25 mantas.", report)
+        self.assertNotIn("Necesidades:", report)
+
     def test_urdu_browser_view_preserves_reference_direction_and_escapes_evidence(self):
         report = (
             "مسودہ\nاصل مسودہ: report.txt۔\n\nPINE MALL\n"
