@@ -12,22 +12,22 @@ LABELS = {
     "french": (
         "PROJET de rapport de situation, pour examen par la coordination. Aucun envoi effectué.",
         "LIEU NON PRÉCISÉ", "Incident", "message", "messages", "Besoins",
-        "Dégâts", "Besoins et dégâts", "Message source à examiner",
+        "Dégâts", "Besoins et dégâts", "Message source à examiner", "Offres",
     ),
     "spanish": (
         "BORRADOR del informe de situación, para revisión de coordinación. No se ha enviado.",
         "LUGAR NO INDICADO", "Incidente", "mensaje", "mensajes", "Necesidades",
-        "Daños", "Necesidades y daños", "Mensaje original para revisión",
+        "Daños", "Necesidades y daños", "Mensaje original para revisión", "Ofertas",
     ),
     "haitian-creole": (
         "BOUYON rapò sou sitiyasyon an pou kowòdonatè a verifye. Yo pa voye li.",
         "KOTE A PA PRESIZE", "Ensidan", "mesaj", "mesaj", "Bezwen",
-        "Domaj", "Bezwen ak domaj", "Mesaj orijinal pou verifye",
+        "Domaj", "Bezwen ak domaj", "Mesaj orijinal pou verifye", "Òf èd",
     ),
     "urdu": (
         "صورتحال کی رپورٹ کا مسودہ، رابطہ کار کے جائزے کے لیے۔ یہ رپورٹ کسی کو نہیں بھیجی گئی۔",
         "مقام درج نہیں", "واقعہ", "پیغام", "پیغامات", "ضروریات",
-        "نقصان", "ضروریات اور نقصان", "جائزے کے لیے اصل پیغام",
+        "نقصان", "ضروریات اور نقصان", "جائزے کے لیے اصل پیغام", "امداد کی پیشکشیں",
     ),
 }
 
@@ -52,7 +52,7 @@ REVIEW_LABELS = {
     "urdu": ("مشینی ترجمہ۔ اصل انگریزی مسودہ: report.txt۔",
              "ترجمہ دستیاب نہیں، انگریزی متن کا جائزہ لیں"),
 }
-CONTENT_LABELS = ("Needs", "Damage", "Needs and damage", "Source message for review")
+CONTENT_LABELS = ("Needs", "Damage", "Needs and damage", "Source message for review", "Offers")
 REFERENCE = re.compile(r"Incident \((\d+) messages?: (#[0-9]+(?:, #[0-9]+)*)\)")
 PROTECTED = re.compile(r"\[[A-Z_ ]+\]|\d+")
 SCHEMA = {
