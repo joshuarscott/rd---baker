@@ -103,7 +103,7 @@ INACTIVE = re.compile(
     r"|(?:we|I)\s+can\s+(?:offer|donate|deliver|bring|provide|supply|spare|lend))\b", re.I)
 CLAUSE_BREAK = re.compile(
     r"\s*(?:;|(?<=\.)\s+(?=(?:we|they|please|I)\b)|\b(?:because|whose|but|whereas)\b|"
-    r"(?:,\s*(?:and\s+)?|\band\s+)(?=(?:(?:we|they|I)\s+)?(?:still\s+|already\s+)?"
+    r"(?:(?<!^tonight),\s*(?:and\s+)?|\band\s+)(?=(?:(?:we|they|I)\s+)?(?:still\s+|already\s+)?"
     r"(?:please|send|bring|need|require|have|offer|do not|no longer|can (?:offer|provide))\b))\s*", re.I)
 SERVICE = re.compile(
     r"(?:(?:a|an|the|another|alternative|alternate|clean|safe|medical|rescue|repair|"
@@ -160,6 +160,19 @@ def item_name(phrase):
     return re.sub(rf"^(?:{AMOUNT})\s+|\s*(?:\(\s*{AMOUNT}\s*\)|:\s*{AMOUNT})$", "", phrase, flags=re.I).strip()
 
 
+def requests_help_tonight(clause, match):
+    """Tie bare 'tonight' to the request rather than an event in a subordinate clause."""
+    if match.group().casefold() != "tonight":
+        return False
+    before = clause[:match.start()].rstrip(" ,")
+    boundary = r"[,;]|\b(?:after|when|while|since|because|whose|which|although)\b"
+    if not before:  # "Tonight, please bring blankets."
+        context = re.split(boundary, clause[match.end():].lstrip(" ,"), maxsplit=1, flags=re.I)[0]
+    else:
+        context = re.split(boundary, before, flags=re.I)[-1]
+    return bool(REQUEST_CUE.search(context)) and not re.search(r"\bnot\s*$", before, re.I)
+
+
 def requested_time(candidate, text):
     # If the model copies just "Tuesday" out of "since Tuesday", remove the
     # full historical expression before testing whether its quote is usable.
@@ -177,10 +190,13 @@ def requested_time(candidate, text):
     clauses = []
     for clause in timing_text.splitlines():
         matches = list(TIME_PATTERN.finditer(clause))
+        consumed = 0
         for i, match in enumerate(matches):
+            if match.start() < consumed:
+                continue
             cue = re.match(r"(?:by|before|within)\b|immediately|ASAP|as soon as possible", match.group(), re.I)
             lead = re.search(r"\b(?:deadline\s*(?:is|:)|no later than)\s*$", clause[:match.start()], re.I)
-            if not (cue or lead):
+            if not (cue or lead or requests_help_tonight(clause, match)):
                 continue
             end = match.end()
             if i + 1 < len(matches):
@@ -188,6 +204,7 @@ def requested_time(candidate, text):
                 if (not clause[end:following.start()].strip(" ,")
                         and not re.match(r"(?:by|before|within)\b", following.group(), re.I)):
                     end = following.end()
+                    consumed = end
             start = lead.start() if lead and lead.group().lower().startswith("no later") else match.start()
             deadlines.append(clause[start:end].strip())
             clauses.append(clause.strip())

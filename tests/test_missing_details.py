@@ -89,6 +89,26 @@ class MissingDetailsTests(unittest.TestCase):
         self.assertEqual(supplies, {"bandages": ""})
         self.assertEqual(deadline, "")
 
+    def test_tonight_in_a_request_survives_an_empty_model_deadline(self):
+        cases = [
+            ("We need 8 blankets at Maple Shelter tonight.", "tonight"),
+            ("Tonight, please bring 8 blankets to Maple Shelter.", "Tonight"),
+            ("We need 8 blankets by 6 pm tonight.", "by 6 pm tonight"),
+            ("We need 8 blankets tonight and water by noon.", "We need 8 blankets tonight and water by noon."),
+            ("We need 8 blankets because the heater failed tonight.", ""),
+            ("We need 8 blankets after the heater broke tonight.", ""),
+            ("We need 8 blankets. The heater broke earlier tonight.", ""),
+            ("We need 8 blankets, but not tonight.", ""),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                with patch("llm.missing_details.ollama.chat",
+                           return_value=reply(answer([("blankets", "8 blankets")]))):
+                    result = check_missing_details(request(text))
+                self.assertEqual("When is the help needed?" in result, not expected)
+                if expected:
+                    self.assertIn(f"Needed by: {expected}\n", result)
+
     def test_unverified_reply_is_retried_then_reported(self):
         with patch("llm.missing_details.ollama.chat", side_effect=[
             reply("[]"), reply(answer([("masks", "4 masks")]))]) as chat:
