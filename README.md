@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/960eff5b-ed41-47d0-8298-43de884c4459
+
 # ReliefDesk
 
 ReliefDesk helps disaster-relief coordinators. People text the ReliefDesk number in different languages. The assistant translates each message, hides personal details names and phone numbers if present, so that the later tools never see them, sorts the need, pulls out the places, needs, amounts and times, deduplicates messages about the same incident, and continuously updates a situation report for the disaster relief personnel.
