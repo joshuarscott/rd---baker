@@ -3,7 +3,10 @@
 import json
 import re
 
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 from .details import QUANTITY, TIME_PATTERN, active_direct_request, phrase_pattern
 from .utils import split_sentences
@@ -12,6 +15,9 @@ from .utils import split_sentences
 def request_status(post):
     if (not isinstance(post, dict) or post.get("route") != "incident" or post.get("privacy_fallback")
             or not isinstance(post.get("text"), str) or not post["text"].strip()):
+        return None
+    audit = post.get("privacy_audit")
+    if not isinstance(audit, dict) or audit.get("status") != "completed":
         return None
     if post.get("kind") == "request":
         return "request"
@@ -92,7 +98,11 @@ MEASURE = r"(?:(?:[a-z-]+\s+of)\s+)?"
 HEADCOUNT = re.compile(r"\b(?:people|persons?|families|residents?|patients?|children|adults?)\b", re.I)
 PAST_TIME = re.compile(r"\b(?:since|ago|yesterday|earlier|last (?:night|week|month|year))\b", re.I)
 EVENT_DEADLINE = re.compile(r"\b(?:before|by|no later than) (?:breakfast|lunch|dinner|"
-                            r"(?:the )?(?:start|end) of (?:the )?(?:day|shift|week))\b", re.I)
+                            r"(?:the )?(?:start|end) of (?:the )?(?:day|shift|week)|"
+                            r"the (?:storm|rain|flood|snow|hurricane)(?:\s+(?:hits|arrives|starts|ends))?)\b", re.I)
+INACTIVE_INTENT = re.compile(r"\b(?:if|unless|drill|hypothetical|simulation|exercise|"
+                             r"cancelled|canceled|withdrawn|request (?:was |is )?(?:filled|closed)|"
+                             r"all (?:items|supplies) (?:have )?arrived|no longer need)\b", re.I)
 REQUEST_CUE = re.compile(
     r"\b(?:needs?|needed|require[ds]?|request(?:s|ing)?|ask(?:s|ing)? for|please|send|bring|"
     r"deliver|short of|short\s+\d|out of|without|(?:have|has) no|no (?:clean |drinking )?water)\b", re.I)
@@ -110,6 +120,23 @@ SERVICE = re.compile(
     r"evacuation|emergency)\s+)*(?:mechanics?|plumbers?|drivers?|workers?|volunteers?|"
     r"doctors?|nurses?|teams?|crews?|rescu(?:e|ing)|repairs?|evacuation|assistance|help|"
     r"routes?|detours?|directions?|information|transportation)", re.I)
+SERVICE_ACTION = r"(?:repair|fix|restore|maintain|evacuate|rescue|drive|transport|translate|read|store)"
+
+
+def is_supply_item(item, text):
+    if SERVICE.fullmatch(item) or re.match(SERVICE_ACTION + r"\s+(?:the|a|an|our)\b", item, re.I):
+        return False
+    # Repairing an existing generator does not request a replacement generator.
+    for match in phrase_pattern(item).finditer(text):
+        before = text[max(0, match.start()-90):match.start()]
+        action = re.search(r"\b" + SERVICE_ACTION +
+                          r"\s+(?:(?:the|a|an|our|broken|damaged)\s+){0,3}$", before, re.I)
+        lead = before[:action.start()] if action else before
+        active_verb = not lead.strip() or re.search(
+            r"(?:[.!?;]\s*|\bplease\s+|\b(?:can|could|would)\s+(?:you|someone)\s+|\bneed to\s+)$", lead, re.I)
+        if not action or not active_verb:
+            return True
+    return False
 
 
 def request_clauses(text):
@@ -215,7 +242,7 @@ def read_assessment(reply, text, needs=(), places=()):
         if not isinstance(entry, dict):
             raise ValueError("Expected a supply item")
         item = item_name(quoted(entry.get("item"), text, required=True))
-        if (not item or SERVICE.fullmatch(item) or TIME_PATTERN.fullmatch(item.rstrip("."))
+        if (not item or not is_supply_item(item, text) or TIME_PATTERN.fullmatch(item.rstrip("."))
                 or item.casefold() in places):
             continue
         quantity = quoted(entry.get("quantity"), text)
@@ -226,12 +253,11 @@ def read_assessment(reply, text, needs=(), places=()):
     # extractor's item plus a directly attached number is independent evidence.
     for need in needs:
         item = item_name(need)
-        if not item or SERVICE.fullmatch(item) or any(
+        if not item or not is_supply_item(item, text) or any(
                 phrase_pattern(item).search(name) or phrase_pattern(name).search(item) for name in supplies):
             continue
-        quantity = explicit_quantity(item, text)
-        if quantity:
-            supplies[item] = quantity
+        if phrase_pattern(item).search(text) and item.casefold() not in places and not TIME_PATTERN.fullmatch(item):
+            supplies[item] = explicit_quantity(item, text)
     return supplies, requested_time(quoted(answer.get("needed_by"), text), text)
 
 
@@ -249,7 +275,7 @@ def check_missing_details(post):
     places = {place.casefold() for place in post.get("places") or []}
     places.add(area.casefold())
     clauses = request_clauses(text)
-    if not clauses or (status == "verify" and not confirm_request(text)):
+    if not clauses or INACTIVE_INTENT.search(text) or (status == "verify" and not confirm_request(text)):
         return f"Message #{post['id']}: no current request could be verified. Review the redacted message:\n{text}"
     requested_text = "\n".join(clauses)
     needs = [item for item in post.get("needs") or [] if item and phrase_pattern(item).search(requested_text)]

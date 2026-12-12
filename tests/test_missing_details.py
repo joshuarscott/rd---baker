@@ -19,7 +19,8 @@ INSULIN = "Need 6 doses of insulin at Pine Mall for people whose medication spoi
 
 def request(text=INSULIN, **fields):
     return {"id": 11, "route": "incident", "kind": "request", "text": text,
-            "area": "Pine Mall", "places": ["Pine Mall"], "needs": [], **fields}
+            "area": "Pine Mall", "places": ["Pine Mall"], "needs": [],
+            "privacy_audit": {"status": "completed", "removed_by_type": {}}, **fields}
 
 
 def answer(items=(), deadline=""):

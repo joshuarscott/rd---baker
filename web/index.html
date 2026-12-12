@@ -276,6 +276,15 @@
       }
     }
 
+    const printableLink = document.createElement("a");
+    printableLink.id = "printable-report";
+    printableLink.textContent = "Open printable report";
+    printableLink.target = "_blank";
+    printableLink.rel = "noopener";
+    printableLink.hidden = true;
+    byId("translate").after(printableLink);
+    const detailsResults = new Map();
+
     function timelineEntry(entry) {
       const row = element("li", "");
       const meta = [entry.received || "Receipt time unavailable", entry.language].filter(Boolean);
@@ -289,12 +298,32 @@
         const status = element("p", "", "tool-status");
         status.setAttribute("role", "status");
         const output = element("pre", "", "tool-output");
-        button.addEventListener("click", () => {
-          output.textContent = "";
-          runTask(button, status, "check-details", {message_id: entry.id}, "Checking request…", result => {
-            output.textContent = result.text;
-            status.textContent = "Check complete.";
-          });
+        const key = entry.id + ":" + entry.text;
+        const state = detailsResults.get(key) || {pending: false, text: "", error: ""};
+        detailsResults.set(key, state);
+        button.disabled = state.pending;
+        status.textContent = state.pending ? "Checking request…" : state.error || (state.text ? "Check complete." : "");
+        status.dataset.error = Boolean(state.error);
+        output.textContent = state.text;
+        button.addEventListener("click", async () => {
+          state.pending = true;
+          state.text = "";
+          state.error = "";
+          renderIncidents();
+          try {
+            const response = await fetch("/api/check-details", {
+              method: "POST", headers: {"Content-Type": "application/json"},
+              body: JSON.stringify({message_id: entry.id}),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Could not check the request.");
+            state.text = result.text;
+          } catch (error) {
+            state.error = error.message;
+          } finally {
+            state.pending = false;
+            renderIncidents();
+          }
         });
         row.append(button, status, output);
       }
@@ -337,7 +366,7 @@
       const query = search.value.trim().toLowerCase();
       const openIds = new Set([...list.querySelectorAll("details[open]")].map(row => row.dataset.incidentId));
       const matches = incidents.filter(incident => {
-        const searchable = [incident.area, ...incident.needs.map(label)].join(" ").toLowerCase();
+        const searchable = [incident.area, ...incident.needs.map(label), ...incident.details, ...incident.timeline.map(entry => entry.text || "")].join(" ").toLowerCase();
         const matchesQuery = /^#\d+$/.test(query)
           ? incident.message_ids.includes(Number(query.slice(1)))
           : searchable.includes(query);
@@ -371,7 +400,11 @@
       report.dir = language === "urdu" ? "rtl" : "ltr";
       report.lang = {"english": "en", "spanish": "es", "french": "fr", "haitian-creole": "ht", "urdu": "ur"}[language];
       byId("translate").hidden = !dashboard.model_actions || language === "english" ||
-        !dashboard.reports.english || Boolean(dashboard.reports[language]);
+        !dashboard.reports.english || (Boolean(dashboard.reports[language]) && !dashboard.translation_review?.[language]);
+      byId("translate").textContent = dashboard.translation_review?.[language] ? "Retry translation" : "Generate translation";
+      const printable = byId("printable-report");
+      printable.hidden = !dashboard.printable_reports?.[language];
+      printable.href = dashboard.printable_reports?.[language] || "#";
       renderDraft("report", dashboard.reports[language], language === "english"
         ? "No report available. Log a message or run the ReliefDesk pipeline."
         : "No current draft in this language. Generate a translation from the English report.");
@@ -463,8 +496,8 @@
       if (!message.value.trim()) return;
       runTask(event.submitter || event.currentTarget.querySelector("button"), status, "intake",
         {message: message.value}, "Processing message…", async result => {
-          message.value = "";
-          status.textContent = "Logged #" + result.id + " · " + label(result.route);
+          if (result.route !== "processing_error") message.value = "";
+          status.textContent = "Logged #" + result.id + " · " + label(result.route) + (result.route === "processing_error" ? ". Original saved privately; review this ID before retrying." : "");
           await loadDashboard();
         });
     });

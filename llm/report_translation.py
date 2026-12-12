@@ -5,7 +5,9 @@ import re
 import unicodedata
 
 from httpx import RequestError
-from ollama import ResponseError, chat
+from ollama import ResponseError
+from .model import chat
+from .fidelity import equivalent
 
 
 LABELS = {
@@ -125,7 +127,9 @@ def translate_quotes(quotes, language, place):
                     if re.search(rf"\b{term}\b", source.casefold()))
             for source, target in zip(quotes, translations)
         ):
-            return [target.strip() for target in translations]
+            if all(equivalent(source, target, "English", LANGUAGE_NAMES[language])
+                   for source, target in zip(quotes, translations)):
+                return [target.strip() for target in translations]
     raise ValueError(f"Ollama could not validate the {LANGUAGE_NAMES[language]} translation.")
 
 

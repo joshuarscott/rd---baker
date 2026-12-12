@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from importlib.util import find_spec
 from pathlib import Path
 import re
+import hashlib
+import json
 
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = {
@@ -75,10 +77,11 @@ def timeline(members, request_status):
                 stamped = datetime.fromisoformat(raw)
             except ValueError:
                 raw = None
-        audit = post.get("privacy_audit") or {}
+        audit = post.get("privacy_audit")
+        audit = audit if isinstance(audit, dict) else {}
         eligible = (
             request_status(post)
-            if audit.get("status") in (None, "completed") and not post.get("privacy_fallback")
+            if audit.get("status") == "completed" and not post.get("privacy_fallback")
             else None
         )
         key = stamped.replace(tzinfo=stamped.tzinfo or timezone.utc).astimezone(timezone.utc) if stamped else None
@@ -98,14 +101,15 @@ def report_variants(data_dir, report, demo):
     if demo:
         reports["spanish"] = DEMO_SPANISH
         return reports
-    source = data_dir / "report.txt"
+    digest = hashlib.sha256(report.encode("utf-8")).hexdigest()
     if not report:
         return reports
     for language in LANGUAGES.keys() - {"english"}:
         path = data_dir / f"report.{language}.txt"
         try:
-            if path.stat().st_mtime_ns >= source.stat().st_mtime_ns:
+            metadata = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+            if metadata.get("source_sha256") == digest:
                 reports[language] = path.read_text(encoding="utf-8-sig")
-        except FileNotFoundError:
+        except (OSError, ValueError, AttributeError):
             continue
     return reports

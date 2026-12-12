@@ -20,7 +20,10 @@ Test it: python3 llm/details.py      Score it: python3 score.py details
 """
 import re
 
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 # This lets the file work both as "python3 llm/details.py" and as "from llm.details import ...".
 if __package__:

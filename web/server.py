@@ -59,11 +59,13 @@ Needs: Medical assistance at the community hall.
 
 def incident_id(post, by_id):
     """Resolve duplicate chains within the reportable posts."""
+    if post.get("kind") == "offer":
+        return post["id"]
     visited = set()
     while post["id"] not in visited:
         visited.add(post["id"])
         parent = by_id.get(post.get("duplicate_of"))
-        if parent is None:
+        if parent is None or parent.get("kind") == "offer":
             return post["id"]
         post = parent
     return min(visited)
@@ -75,7 +77,7 @@ def need_types(post):
 
 
 def incident_area(post):
-    return post.get("area") or next(iter(post.get("places") or []), "")
+    return post.get("area", next(iter(post.get("places") or []), ""))
 
 
 def incident_details(report):
@@ -105,12 +107,8 @@ def read_draft(data_dir, filename):
 
 
 def read_posts(data_dir):
-    posts = json.loads(read_draft(data_dir, "posts.json") or "[]")
-    if not isinstance(posts, list) or any(
-        not isinstance(post, dict) or type(post.get("id")) is not int for post in posts
-    ):
-        raise ValueError("Expected a list of logged posts with numeric IDs")
-    return posts
+    from llm.storage import read_posts as read_private_posts
+    return read_private_posts(data_dir)
 
 
 def dashboard_data(data_dir, demo=False):
@@ -141,11 +139,22 @@ def dashboard_data(data_dir, demo=False):
             "details": details.get(root, []),
             "timeline": timeline(members, request_status),
         })
+    variants = report_variants(data_dir, report, demo)
+    translation_review = {}
+    for language in variants.keys() - {"english"}:
+        try:
+            metadata = json.loads((data_dir / f"report.{language}.meta.json").read_text())
+            translation_review[language] = metadata.get("has_fallback", False)
+        except (OSError, ValueError):
+            translation_review[language] = False
     return {
+        "translation_review": translation_review,
+        "printable_reports": {language: f"/reports/report.{language}.html" for language in variants
+                              if language != "english" and not demo},
         "demo": demo,
         "message_count": len(posts),
         "incidents": incidents,
-        "reports": report_variants(data_dir, report, demo),
+        "reports": variants,
         "report": report,
         "review": review,
         "languages": LANGUAGES,
@@ -187,7 +196,7 @@ def run_action(action, body, data_dir, demo):
         if not report.strip():
             raise ValueError("Generate the English situation report first.")
         translated, _ = save_localized_report(report, language, data_dir)
-        return {"text": translated}
+        return {"text": translated, "printable_url": f"/reports/report.{language}.html"}
 
     from main import ingest, message_record
     message = body.get("message")
@@ -239,6 +248,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.respond_json({"error": "Could not read ReliefDesk output. Check the terminal and refresh."}, 500)
                 return
             self.respond_json(payload)
+        elif route.startswith("/reports/") and not self.demo:
+            filename = route.removeprefix("/reports/")
+            allowed = {"report.txt"}
+            variants = report_variants(self.data_dir, read_draft(self.data_dir, "report.txt"), False)
+            for language in variants.keys() - {"english"}:
+                allowed.update((f"report.{language}.txt", f"report.{language}.html"))
+            if filename not in allowed:
+                self.send_error(404)
+                return
+            try:
+                body = (self.data_dir / filename).read_bytes()
+            except OSError:
+                self.send_error(404)
+                return
+            self.respond(body, "text/html; charset=utf-8" if filename.endswith(".html") else "text/plain; charset=utf-8")
         else:
             self.send_error(404)
 
@@ -268,7 +292,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.respond_json({"error": "Another ReliefDesk task is running. Try again when it finishes."}, 409)
             return
         try:
-            result = run_action(action, payload, self.data_dir, self.demo)
+            if self.demo:
+                result = run_action(action, payload, self.data_dir, self.demo)
+            else:
+                from llm.model import action_deadline
+                with action_deadline():
+                    result = run_action(action, payload, self.data_dir, self.demo)
+        except BlockingIOError:
+            self.respond_json({"error": "Another ReliefDesk task is writing to this data directory. Try again when it finishes."}, 409)
         except ValueError as error:
             self.respond_json({"error": str(error)}, 400)
         except Exception as error:

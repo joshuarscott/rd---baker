@@ -1,7 +1,10 @@
 import json
 import re
 
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 if __package__:
     from .utils import load_data, read_json
@@ -98,32 +101,32 @@ def format_data(cases):
 
 
 def create_timeline(prompt, event_count):
-    schema = {
-        **timeline_schema,
-        "properties": {
-            **timeline_schema["properties"],
-            "events": {
-                **timeline_schema["properties"]["events"],
-                "minItems": event_count,
-                "maxItems": event_count,
-            },
-        },
-    }
-    answer = ollama.generate(
-        model="llama3.2",
-        prompt=prompt,
-        format=schema,
-        options={"num_predict": 2500, "num_ctx": 4096, "temperature": 0},
-    )
-    response = answer.response
-    events = read_json(response).get("events")
-    if isinstance(events, list):
-        return events
-
-    raise ValueError(
-        "The LLM did not return a usable list of events "
-        f"(done_reason={answer.done_reason!r}). Response:\n{response}"
-    )
+    # Event identifiers and source timestamps already provide authoritative
+    # membership and ordering. Never ask a model to reproduce source records.
+    from datetime import datetime, timezone
+    match = re.search(r"<query>(.*)</query>", prompt, re.S)
+    if not match:
+        raise ValueError("Timeline input must contain source cases")
+    cases = json.loads(match[1])
+    groups = {}
+    seen = set()
+    def stamp(value):
+        date = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return date.replace(tzinfo=date.tzinfo or timezone.utc).astimezone(timezone.utc)
+    for case in cases:
+        identifier = event_identifier_pattern.search(case["source"])
+        if identifier is None or case["id"] in seen:
+            raise ValueError("Invalid or duplicate archived source record")
+        seen.add(case["id"])
+        event = identifier[1].casefold()
+        groups.setdefault(event, []).append({key: case[key] for key in ("id", "date", "report")})
+    if len(groups) != event_count:
+        raise ValueError("Archived event count does not match source")
+    events = []
+    for event, reports in groups.items():
+        reports.sort(key=lambda record: (stamp(record["date"]), record["id"]))
+        events.append({"event": event, "date": reports[0]["date"][:10], "reports": reports})
+    return sorted(events, key=lambda event: stamp(event["reports"][0]["date"]))
 
 
 if __name__ == "__main__":

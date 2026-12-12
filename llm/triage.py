@@ -1,8 +1,12 @@
 """Route a redacted message before it can contribute to a situation report."""
 
 import json
+import re
 
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 from .utils import read_json
 
@@ -79,6 +83,8 @@ def classify(text, prompt):
         if route in ROUTES and isinstance(place, str):
             place = place.strip()
             if route != "incident" or place.casefold() not in text.casefold() or "[" in place:
+                place = ""
+            if re.fullmatch(r"(?:the )?(?:mill|school|clinic|bridge|mall|shelter|river|road|gym|center|warehouse)", place, re.I):
                 place = ""
             return {"route": route, "place": place}
     raise ValueError("Triage did not return a usable route")

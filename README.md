@@ -52,9 +52,10 @@ You can also run the terminal interface with `python3 main.py --data-dir ./relie
 | `report Spanish` | Generates the Spanish text and HTML drafts. Substitute French, Haitian Creole, or Urdu as needed. |
 | `check details` / `check details 1` | Lists eligible requests or checks message #1. |
 | `privacy audit` | Displays aggregate redaction counts and warnings. |
+| `retry 1` | Retries a failed message from its privately saved original, keeping its ID. |
 | `quit` | Closes the terminal session. |
 
-Use the same `--data-dir` in the dashboard and CLI to view the same log and drafts. Finish CLI writes before logging a message in the dashboard, then click **Refresh** to load the latest output. The dashboard listens on localhost, and `--port 8001` selects another port if needed.
+Use the same `--data-dir` in the dashboard and CLI to view the same log and drafts. A cross-process lock protects writes; overlapping writers receive a busy result before acknowledging a new message. Click **Refresh** to load output from another session. The default log and drafts stay in the rubric-required `data/` directory: `data/posts.json`, `data/report.txt`, and `data/side_note.txt`. These runtime files are untracked and ignored by Git; reference fixtures in `data/` remain tracked. The dashboard listens on localhost, and `--port 8001` selects another port if needed.
 
 ### Import a batch
 
@@ -90,8 +91,8 @@ python3 web/server.py --data-dir "$RUN_DIR"
 | --- | --- |
 | `report.txt` | English situation report with incident areas, redacted evidence, message counts, and IDs. |
 | `side_note.txt` | Draft side note for authorities with implausible claims and message IDs that need processing or privacy follow-up. |
-| `report.<language>.txt` and `report.<language>.html` | A translated draft and its browser view, generated on request. Regenerate the translation when the English report changes. |
-| `posts.json` | Private message log with processing results and the original sender, receipt time, and network estimate when supplied. Keep this file local. |
+| `report.<language>.txt` and `report.<language>.html` | A translated draft and its browser view, generated on request. Regenerate the translation when the English report changes. Freshness follows the English content; drafts with flagged English evidence can be retried. The dashboard links to printable HTML. |
+| `posts.json` | Private message log with processing results and the original sender, receipt time, and network estimate when supplied. Keep this file local. Failed intake retains `_private_original` here for `retry ID`; this field is excluded from drafts and dashboard data. |
 
 ## Build a timeline from archived cases
 
@@ -100,5 +101,21 @@ Run `python3 -m llm.incident_timeline` with Ollama running. This tool reads the 
 ## Run the checks
 
 Run `python3 -m unittest discover -s tests` for the offline tests. With `llama3.2` running locally, use `RELIEFDESK_LIVE_TEST=1 python3 -m unittest discover -s tests` to include the live missing-details scenarios.
+
+The application bounds each model response wait to 30 seconds and each dashboard action to 90 seconds. Timeouts preserve already-saved intake and release the action lock. Review partial-processing warnings in the side note before relying on category filters or group assignments.
+
+Use `python3 check_scores.py TOOL` for automated scoring. It wraps the unchanged course scorer and requires at least 95% for language (38/40 for the complete fixture), and 100% for the other tools. A below-target or missing score summary fails the check. The original `python3 score.py TOOL` remains available for course use.
+
+Optional extended checks:
+
+```sh
+RELIEFDESK_LIVE_TEST=1 python3 -m unittest discover -s tests -v
+RELIEFDESK_BROWSER_TEST=1 python3 -m unittest discover -s tests -p test_dashboard_browser.py -v
+RELIEFDESK_HTTP_TEST=1 python3 -m unittest discover -s tests -p test_model_timeout_http.py -v
+```
+
+The browser check needs Playwright (`python3 -m pip install playwright`) and installed Google Chrome. The HTTP check uses a disposable loopback model stub. The full live fixture checks assert exact membership for both 52-message phases; use fresh temporary directories.
+
+Translations receive deterministic checks for protected details and an independent meaning comparison. Short phrases can be verified with exact bilingual phrase equivalence. Rejected outgoing evidence remains flagged English. These automatic checks do not replace coordinator review.
 
 The archived dataset is based on the [Disaster Response Messages dataset](https://github.com/rmunro/disaster_response_messages).
