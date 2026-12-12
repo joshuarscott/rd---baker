@@ -1,6 +1,7 @@
 """Log messages and write local draft reports for ReliefDesk."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,10 +21,12 @@ from llm.report_translation import (
     CONTENT_LABELS, LANGUAGES, LANGUAGE_NAMES, REVIEW_LABELS, report_language, translate_report,
 )
 from llm.report_view import render_report_html
-from llm.report_writer import FIELDS, write_incident
+from llm.report_writer import FIELDS, fallback_incident, write_incident
 from llm.sorter import sort_post
 from llm.triage import triage_post
 from llm.utils import DATA_FOLDER, load_data
+from llm.storage import RUNTIME_FOLDER, read_posts, writer_lock
+from llm.model import action_deadline
 
 UNKNOWN_AREA = "PLACE NOT GIVEN"
 REPORT_HEADER = "DRAFT situation report, for coordinator review. Not sent to anyone."
@@ -33,7 +36,7 @@ MODEL_ERRORS = (ValueError, ConnectionError, RequestError, ResponseError)
 def write_file(path, text):
     """Replace a generated file only after its new contents have been written."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as temp:
+    with NamedTemporaryFile(dir=path.parent, prefix=".reliefdesk-tmp-", mode="w", encoding="utf-8", delete=False) as temp:
         temp_path = Path(temp.name)
         try:
             temp.write(text)
@@ -41,11 +44,6 @@ def write_file(path, text):
             temp_path.replace(path)
         finally:
             temp_path.unlink(missing_ok=True)
-
-
-def read_posts(data_dir):
-    path = data_dir / "posts.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
 
 
 def message_record(item):
@@ -57,7 +55,7 @@ def message_record(item):
     return {field: item.get(field) for field in ("message", "sender", "time", "location")}
 
 
-def log_post(record, posts):
+def log_post(record, posts, *, checkpoint=None):
     post = {
         "id": max((existing["id"] for existing in posts), default=0) + 1,
         **{field: record[field] for field in ("sender", "time", "location")},
@@ -65,13 +63,18 @@ def log_post(record, posts):
         "need_type": "other", "urgency": None, "kind": "report", "places": [],
         "needs": [], "amounts": [], "times": [], "duplicate_of": None,
         "privacy_audit": {"status": "incomplete"},
+        "processing_warnings": [],
+        "_private_original": record["message"],
     }
+    if checkpoint:
+        checkpoint(post)
 
     if not record["message"].strip():
         post["route"] = "unusual"
         post["privacy_audit"]["status"] = "skipped"
         return post
 
+    stage = "language/translation"
     try:
         language = process_post(record["message"])
         english = language["english"]
@@ -83,6 +86,7 @@ def log_post(record, posts):
             english, sender_contacts = re.subn(r"(?<!\w)" + re.escape(sender) + r"(?!\w)",
                                                "[CONTACT]", english, flags=re.IGNORECASE)
         post["language"] = language["language"]
+        stage = "privacy"
         try:
             redaction = redact(english, include_counts=True)
         except PrivacyExtractionError:
@@ -98,24 +102,29 @@ def log_post(record, posts):
             if sender_contacts:
                 removed_by_type["sender_contacts"] = sender_contacts
             post["privacy_audit"] = {"status": "completed", "removed_by_type": removed_by_type}
+            stage = "triage"
             triage = triage_post(post["text"])
-    except MODEL_ERRORS:
+    except MODEL_ERRORS as error:
         # Preserve the message ID and contact record so a person can follow up.
         # If redaction failed, text remains empty and nothing unsafe is published.
+        post["_private_original"] = record["message"]
+        post["processing_warnings"].append(f"{stage} ({type(error).__name__})")
         return post
 
     post["route"] = triage["route"]
+    if post["privacy_audit"]["status"] == "completed":
+        post.pop("_private_original", None)
     if post["route"] != "incident":
         return post
 
     try:
         post.update(sort_post(post["text"], include_all=True))
     except MODEL_ERRORS:
-        pass  # The source still belongs in the report without a category.
+        post["processing_warnings"].append("sorting")
     try:
         post.update(extract_details(post["text"]))
     except MODEL_ERRORS:
-        pass  # Triage may still have found the area.
+        post["processing_warnings"].append("detail extraction")
     post["area"] = triage["place"]
     post["places"] = [
         place for place in post["places"]
@@ -137,24 +146,60 @@ def log_post(record, posts):
         ))
     except MODEL_ERRORS:
         # Keep the message as a standalone incident if matching fails.
-        pass
+        post["processing_warnings"].append("incident matching")
     return post
 
 
-def handle_post(message, data_dir=DATA_FOLDER):
+def handle_post(message, data_dir=RUNTIME_FOLDER):
     """Log one interactive message and refresh the two drafts."""
     return ingest([message_record(message)], data_dir)[0]
 
 
 def ingest(records, data_dir):
+    with writer_lock(data_dir):
+        return _ingest(records, data_dir)
+
+
+def reconcile_groups(posts, post):
+    roots = post.pop('merge_roots', [])
+    parent = post.get('duplicate_of')
+    for previous in posts:
+        if previous['id'] in roots and previous['id'] != parent and previous.get('kind') != 'offer':
+            previous['duplicate_of'] = parent
+
+
+def retry_saved_post(message_id, data_dir):
+    """Retry private failed intake in place, retaining its receipt ID and metadata."""
+    with writer_lock(data_dir), action_deadline():
+        posts = read_posts(data_dir)
+        index = next((index for index, post in enumerate(posts) if post["id"] == message_id), None)
+        if index is None or not isinstance(posts[index].get("_private_original"), str):
+            raise ValueError("Select a failed message ID with a privately saved original.")
+        previous = posts[index]
+        record = message_record(dict(message=previous["_private_original"],
+                                     **{key: previous.get(key) for key in ("sender", "time", "location")}))
+        with action_deadline():
+            updated = log_post(record, posts[:index])
+        updated["id"] = message_id
+        reconcile_groups(posts, updated)
+        posts[index] = updated
+        write_file(data_dir / "posts.json", json.dumps(posts, ensure_ascii=False, indent=2) + "\n")
+        _build_report(data_dir)
+        return updated
+
+
+def _ingest(records, data_dir):
     posts = read_posts(data_dir)
     added = []
     for record in records:
-        post = log_post(record, posts)
+        with action_deadline():
+            post = log_post(record, posts, checkpoint=lambda pending: write_file(
+                data_dir / "posts.json", json.dumps(posts + [pending], ensure_ascii=False, indent=2) + "\n"))
+        reconcile_groups(posts, post)
         posts.append(post)
         added.append(post)
         write_file(data_dir / "posts.json", json.dumps(posts, ensure_ascii=False, indent=2) + "\n")
-    build_report(data_dir)
+    _build_report(data_dir)
     return added
 
 
@@ -167,7 +212,7 @@ def group_by_area(posts):
             continue
         root = post
         visited = {post["id"]}
-        while (post.get("kind") != "offer" and root["duplicate_of"] in by_id
+        while (post.get("kind") != "offer" and root.get("duplicate_of") in by_id
                and root["duplicate_of"] not in visited
                and by_id[root["duplicate_of"]].get("kind") != "offer"):
             root = by_id[root["duplicate_of"]]
@@ -192,7 +237,12 @@ def message_references(posts):
     return f"({count} {label}: {ids})"
 
 
-def build_report(data_dir=DATA_FOLDER):
+def build_report(data_dir=RUNTIME_FOLDER):
+    with writer_lock(data_dir):
+        return _build_report(data_dir)
+
+
+def _build_report(data_dir):
     """Save and return the situation report and refresh the separate side note."""
     posts = read_posts(data_dir)
     lines = [REPORT_HEADER]
@@ -206,6 +256,8 @@ def build_report(data_dir=DATA_FOLDER):
         elif post.get("privacy_fallback"):
             review.append(f"#{post['id']} Privacy check incomplete. Only a limited aid request "
                           "was used. See the local message log.")
+        if post.get("processing_warnings"):
+            review.append(f"#{post['id']} Processing needs review: " + ", ".join(post["processing_warnings"]) + ".")
     if len(review) == 1:
         review.append("No messages flagged for review.")
     write_file(data_dir / "side_note.txt", "\n".join(review) + "\n")
@@ -221,7 +273,8 @@ def build_report(data_dir=DATA_FOLDER):
             try:
                 section = write_incident(area, texts)
             except MODEL_ERRORS:
-                section = {}
+                section = fallback_incident(texts)
+                review.append(f"Report selection incomplete for {message_references(members)}. Review source evidence.")
             both = [quote for quote in section.get("needs", []) if quote in section.get("damage", [])]
             for field in FIELDS:
                 quotes = [quote for quote in section.get(field, []) if quote not in both]
@@ -233,10 +286,18 @@ def build_report(data_dir=DATA_FOLDER):
                 lines.append("Source message for review: " + " ".join(texts[0].split()))
     report = "\n".join(lines) + "\n"
     write_file(data_dir / "report.txt", report)
+    if len(review) > 2 and "No messages flagged for review." in review:
+        review.remove("No messages flagged for review.")
+    write_file(data_dir / "side_note.txt", "\n".join(review) + "\n")
     return report
 
 
 def save_localized_report(report, language, data_dir):
+    with writer_lock(data_dir), action_deadline():
+        return _save_localized_report(report, language, data_dir)
+
+
+def _save_localized_report(report, language, data_dir):
     translated = translate_report(report, language)
     path = data_dir / f"report.{language}.txt"
     source_quotes = [
@@ -249,6 +310,10 @@ def save_localized_report(report, language, data_dir):
                               source_quotes)
     write_file(path, translated)
     write_file(path.with_suffix(".html"), html)
+    write_file(path.with_suffix(".meta.json"), json.dumps({
+        "source_sha256": hashlib.sha256(report.encode("utf-8")).hexdigest(),
+        "has_fallback": f"[{REVIEW_LABELS[language][1]}]" in translated,
+    }) + "\n")
     return translated, path
 
 
@@ -289,7 +354,7 @@ def show_privacy_audit(data_dir):
 
 
 def run_interactive(data_dir, default_language="english"):
-    print("ReliefDesk. Type a post, demo, report, languages, check details, privacy audit, or quit.")
+    print("ReliefDesk. Type a post, demo, report, languages, check details, privacy audit, retry ID, or quit.")
     print("Choose a report language with a command like: report Haitian Creole")
     print("Nothing is sent to responders.")
     while True:
@@ -301,7 +366,8 @@ def run_interactive(data_dir, default_language="english"):
         if command in ("quit", "exit"):
             return
         try:
-            if command == "report" or command.startswith("report "):
+            if command == "report" or (command.startswith("report ") and
+                    "-".join(command[7:].split()) in (*LANGUAGES, "en", "fr", "es", "ht", "ur")):
                 requested = command.removeprefix("report").strip()
                 language = report_language(requested) if requested else default_language
                 report_path = data_dir / "report.txt"
@@ -318,6 +384,9 @@ def run_interactive(data_dir, default_language="english"):
                 show_missing_details(data_dir, command.removeprefix("check details").strip())
             elif command == "privacy audit":
                 show_privacy_audit(data_dir)
+            elif re.fullmatch(r"retry #?[1-9]\d*", command):
+                post = retry_saved_post(int(command.split()[1].lstrip("#")), data_dir)
+                print(f"Updated #{post['id']} ({post['route']}).")
             elif command == "languages":
                 print("Report languages: " + ", ".join(LANGUAGE_NAMES.values()))
             elif command == "demo":
@@ -333,7 +402,7 @@ def run_interactive(data_dir, default_language="english"):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, nargs="?", help="JSON file containing a list of messages")
-    parser.add_argument("--data-dir", type=Path, default=DATA_FOLDER, help="directory for logs and drafts")
+    parser.add_argument("--data-dir", type=Path, default=RUNTIME_FOLDER, help="private directory for logs and drafts")
     parser.add_argument("--privacy-audit", action="store_true", help="show the saved privacy audit and exit")
     parser.add_argument("--report-language", type=report_language,
                         choices=LANGUAGES, default="english",

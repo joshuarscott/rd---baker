@@ -3,3 +3,12 @@ __pycache__/
 .DS_Store
 data/report.txt
 data/side_note.txt
+.reliefdesk-runtime/
+reliefdesk-run/
+**/posts.json
+**/side_note.txt
+**/.writer.lock
+**/.reliefdesk-tmp-*
+**/report*.txt
+**/report*.html
+**/report*.meta.json

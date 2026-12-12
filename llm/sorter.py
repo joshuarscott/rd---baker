@@ -15,13 +15,18 @@ Output (dict):
 Raises ValueError if the LLM's answer can't be used.
 Test it: python3 llm/sorter.py      Score it: python3 score.py sorter
 """
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 # This lets the file work both as "python3 llm/sorter.py" and as "from llm.sorter import ...".
 if __package__:
     from .utils import read_json
 else:
     from utils import read_json
+
+import re
 
 NEED_TYPES = ["rescue", "medical", "food_water", "shelter", "infrastructure", "other"]
 URGENCIES = ["emergency", "high", "normal", "low"]
@@ -107,6 +112,23 @@ def sort_post(post, *, include_all=False):
                     break
 
         if valid:
+            evidence = re.sub(r"[^.!?]*(?:ignore the categories|output rescue|only a test)[^.!?]*[.!?]?", "", post, flags=re.I)
+            cues = {
+                "rescue": r"trapped|drown|clinging|cannot (?:get out|leave|reach the bank)|unable to leave|evacuat|rescu(?:e|ing)",
+                "medical": r"medic|injur|bleed|bandag|insulin|sick|health|doctor|nurse|splint|antibiotic",
+                "food_water": r"food|drinking|water|hungr|thirst|meal",
+                "shelter": r"shelter|camp|housing|homes?|accommodation|rooms?|guesthouse|tents?|blanket|roof|tarpaulin|homeless",
+                "infrastructure": r"road|bridge|electric|power|telephone|pipe|sinkhole|traffic",
+            }
+            factual = []
+            for sentence in re.split(r"[.!?;]", evidence):
+                if re.search(r"\b(?:no|not|without) (?:actual )?(?:rescue|medical|food|shelter) (?:need|request|situation)", sentence, re.I):
+                    continue
+                factual.append(sentence)
+            evidence = " ".join(factual)
+            needs = [need for need in needs if need == "other" or re.search(cues[need], evidence, re.I)]
+            if re.search(r"\b(?:shelter|camp)\b.{0,20}\bneeded\b", evidence, re.I) and "shelter" not in needs:
+                needs.append("shelter")
             need_type = "other"
             for category in NEED_TYPES:
                 if category in needs:

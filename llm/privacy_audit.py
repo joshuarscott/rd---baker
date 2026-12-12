@@ -21,13 +21,18 @@ def summarize_privacy_audit(posts):
     removed_by_type = {}
     messages_redacted = 0
     for post in posts:
-        audit = post.get("privacy_audit", {})
+        audit = post.get("privacy_audit")
+        audit = audit if isinstance(audit, dict) else {}
         status = audit.get("status")
-        if status not in statuses:
+        if not isinstance(status, str) or status not in statuses:
             status = "untracked"
         statuses[status] += 1
         if status == "completed":
-            counts = audit["removed_by_type"]
+            counts = audit.get("removed_by_type")
+            if not isinstance(counts, dict):
+                counts = {}
+            counts = {kind: count for kind, count in counts.items()
+                      if kind in TYPE_LABELS and type(count) is int and count > 0}
             if counts:
                 messages_redacted += 1
             for kind in TYPE_LABELS:
@@ -41,6 +46,10 @@ def summarize_privacy_audit(posts):
         warnings.append("Older records have no audit data and are excluded from redaction counts.")
     if statuses["completed"]:
         warnings.append("Automatic redaction can miss personal information. Review drafts before sharing.")
+    if any(isinstance(post.get("privacy_audit"), dict) and
+           post["privacy_audit"].get("status") == "completed" and
+           not isinstance(post["privacy_audit"].get("removed_by_type"), dict) for post in posts):
+        warnings.append("Some completed audit records lack replacement counts; totals exclude those records.")
     if sum(statuses.values()):
         warnings.append("The local message log can retain sender, time, and location metadata. Keep it private.")
 

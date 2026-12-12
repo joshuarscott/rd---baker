@@ -16,7 +16,10 @@ Raises ValueError if the LLM's answer can't be used.
 Test it: python3 llm/privacy.py      Score it: python3 score.py privacy
 """
 import re
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 # This lets the file work both as "python3 llm/privacy.py" and as "from llm.privacy import ...".
 if __package__:
@@ -37,7 +40,9 @@ REDACTION_SCHEMA = {
 }
 # The LLM sometimes lists these words as names. They are never names, so never hide them.
 NOT_NAMES = ["someone", "somebody", "anyone", "everyone", "nobody", "neighbor", "neighbors",
-             "owner", "resident", "residents", "we", "they", "i", "me", "my"]
+             "owner", "resident", "residents", "we", "they", "i", "me", "my",
+             "driver", "drivers", "staff", "volunteers", "workers", "families", "people",
+             "nurses", "doctors", "responders", "patients", "children", "team"]
 
 
 instruction = """You identify private contact details in English disaster-relief posts.
@@ -95,14 +100,14 @@ def should_hide(item, key, text, places):
         return bool(PHONE_PATTERN.fullmatch(item))
     if item.casefold() in NOT_NAMES or len(item) < 2:
         return False
-    if not item[0].isupper() or not any(char.isalpha() for char in item):
+    if not any(char.isalpha() for char in item):
         return False
     if any(char.isdigit() for char in item) or any(char in item for char in "@[]"):
         return False
-    # Reject a location, part of one, or an overlong name containing a location.
+    # An entity can be a person at one occurrence and part of a place at another.
+    # Protect place spans below, rather than excluding the name globally.
     for place in places:
-        if (item_pattern(item.casefold()).search(place.casefold())
-                or item_pattern(place.casefold()).search(item.casefold())):
+        if item_pattern(place.casefold()).search(item.casefold()):
             return False
     return True
 
@@ -113,6 +118,7 @@ PHONE_PATTERN = re.compile(
     r"(?<!\w)(?:"
     r"(?:\+?\d{1,3}[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}"
     r"|\d{3}[-.]\d{4}"
+    r"|0\d{4}[ \t]+\d{6}"
     r")(?!\w)"
 )
 INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]\d{1,5}){2,5}(?![\w-])")
@@ -174,6 +180,11 @@ def find_context_names(text):
 
     explicit = {match.group(1) for match in contact.finditer(text)
                 if person_like(match.group(1))}
+    lower_name = re.compile(r"\bmy name is\s+([^\W\d_]+(?:[ \t]+[^\W\d_]+){0,2})", re.I)
+    for match in lower_name.finditer(text):
+        value = re.split(r"\s+(?:and|at|from|in|please|I|we)\b", match[1], flags=re.I)[0]
+        if person_like(value):
+            explicit.add(value)
     subjects = {match.group(1) for match in subject.finditer(text)
                 if person_like(match.group(1))}
     return explicit, subjects
@@ -232,6 +243,11 @@ def redact(text, *, include_counts=False):
             if should_hide(item, key, text, places):
                 for match in item_pattern(item).finditer(text):
                     start, end = match.span()
+                    if key == "phones" and re.search(
+                            r"\b(?:sector|site|order|case|reference|ticket|serial|tracking|incident)\s*(?:id|number|no\.?|#)?\s*[:#-]?\s*$",
+                            text[max(0, start - 45):start], re.I) and not CONTACT_CONTEXT.search(
+                                text[max(0, start - 70):start]):
+                        continue
                     if key == "names" and any(start < b and end > a
                                              for a, b in protected):
                         continue

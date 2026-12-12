@@ -22,13 +22,18 @@ Test it: python3 llm/fact_check.py      Score it: python3 score.py fact_check
 import json
 import re
 
-import ollama
+if __package__:
+    from . import model as ollama
+else:
+    import model as ollama
 
 # This lets the file work both as "python3 llm/fact_check.py" and as "from llm.fact_check import ...".
 if __package__:
     from .utils import split_sentences, read_json, load_data
+    from .fidelity import numbers, concepts
 else:
     from utils import split_sentences, read_json, load_data
+    from fidelity import numbers, concepts
 
 instruction = """You are a strict fact checker for a disaster relief team. You are given a list of posts,
 each marked with #id, and one sentence from a draft report. Check each post one by one and decide
@@ -144,31 +149,58 @@ def is_source_quote(quote, texts):
     return any(re.search(pattern, text) for text in texts)
 
 
+def simple_aid_fact(text):
+    """Recognize a narrow, complete aid statement across active paraphrases."""
+    if text.rstrip().endswith("?") or re.search(r"\b(?:not|no|if|unless|might|previously|cannot|can't)\b", text, re.I):
+        return None
+    places = re.findall(r"\b(?:in|at) ([A-Z][\w’-]*(?:[ -][A-Z][\w’-]*)*)", text)
+    if len(places) != 1:
+        return None
+    place = places[0]
+    body = re.sub(r"\b(?:in|at) " + re.escape(place), "", text).strip().rstrip(".!:")
+    action = re.search(r"\b(can (?:provide|lend|offer|give)|(?:is |are )?offering|needs?|requires?)\s+(.+)$", body, re.I)
+    if not action:
+        return None
+    resource = re.sub(r"^(?:a|an|the)\s+", "", action[2].strip(), flags=re.I).casefold()
+    if not resource or re.search(r"\b(?:because|after|before|by|for|and|but|to)\b|[;,]", resource):
+        return None
+    role = "request" if re.match(r"need|require", action[1], re.I) else "offer"
+    return role, resource, place.casefold()
+
+
 def check_sentence(sentence, posts):
-    # Exact sentences can be verified locally without asking the model.
-    normalized = sentence.strip().rstrip(".!?")
-    post_ids = [
-        post["id"] for post in posts
-        if any(normalized == source.rstrip(".!?") for source in split_sentences(post["text"]))
-    ]
-    if post_ids:
-        return post_ids
-    
-    valid_ids = {post["id"] for post in posts}
-    prompt = build_prompt(sentence, posts)
-    
-    for _ in range(3):
-        answer = ollama.generate(model="llama3.2", prompt=prompt, format="json",
-                                 options={"num_predict": 500, "temperature": 0})
-        result = read_json(answer["response"])
-        post_ids = result.get("post_ids")
-        # The answer is good if post_ids is a list and every id in it belongs to a real post.
-        if isinstance(post_ids, list) and all(
-            type(post_id) is int and post_id in valid_ids for post_id in post_ids
-        ):
-            return list(dict.fromkeys(post_ids))
-        
-    raise ValueError("The LLM did not return a usable list of post ids for: " + sentence)
+    normalized = sentence.strip().rstrip(".!:").casefold()
+    verified = []
+    for post in posts:
+        sources = split_sentences(post["text"])
+        assertions = [source for source in sources if not source.rstrip().endswith("?")]
+        if any(normalized == source.rstrip(".!:").casefold() for source in sources):
+            verified.append(post["id"])
+            continue
+        evidence = " ".join(assertions)
+        if not evidence or numbers(sentence) - numbers(evidence) or concepts(sentence) - concepts(evidence):
+            continue
+        fact = simple_aid_fact(sentence)
+        if fact and any(simple_aid_fact(source) == fact for source in assertions):
+            verified.append(post["id"])
+            continue
+        # Evaluate each source separately so an unrelated post cannot inherit
+        # support from another source. Continue after exact hits to find paraphrases.
+        prompt = build_prompt(sentence, [{"id": post["id"], "text": evidence}])
+        for attempt in range(3):
+            answer = ollama.generate(model="llama3.2", prompt=prompt, format="json",
+                                     options={"num_predict": 80, "temperature": 0})
+            result = read_json(answer.response if hasattr(answer, "response") else answer["response"])
+            ids = result.get("post_ids")
+            if isinstance(ids, list) and all(type(i) is int and i == post["id"] for i in ids):
+                if ids:
+                    verified.append(post["id"])
+                break
+            prompt += '\nReturn only post_ids, either [] or [' + str(post["id"]) + '].'
+        else:
+            raise ValueError("The LLM did not return usable source IDs for: " + sentence)
+    return verified
+
 
 def run_tests():
     # run every test case in data/my_cases/fact_check.json and compare the results with its claims.
